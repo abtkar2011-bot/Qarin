@@ -274,15 +274,29 @@ async function almajed() {
 }
 // زد: ريدان (روابط المنتجات من خريطة الموقع، والسعر بالريال العماني من نسخة /ar-om/)
 async function raydan() {
-  const B = 'https://raydanuae.com';
-  // زد يعرض «هذا المتجر غير متاح» لما المتجر يتقفل: نشيله من قارِن على طول (روابطه ما تفتح)
-  const home = await fetch(B + '/ar-om/', { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(30000) }).then(r => r.text()).catch(() => '');
-  if (/هذا المتجر غير متاح|store is (not|un)available/i.test(home)) { const e = new Error('store unavailable (closed on Zid)'); e.gone = true; throw e; }
-  const urls = [...new Set(locs(await get(B + '/sitemap_products.xml')).filter(u => /\/products\/[^/]+$/.test(u)))].slice(0, 400)
-    .map(u => u.replace(/^https:\/\/raydanuae\.com\/(ar-om\/|ar\/|en\/)?/, B + '/ar-om/'));
+  // ريدان انتقل من زد إلى Ecwid (raydan.net، نوفمبر 2026). نقرأ المنتجات من واجهة Ecwid العامة
+  // بالتوكن العام اللي في صفحتهم (نفس اللي يستخدمه متصفح أي زائر)، والأسعار بالريال العماني
+  const B = 'https://raydan.net';
+  const home = (await get(B + '/')) || '';
+  const tok = (home.match(/public_[A-Za-z0-9]{20,}/) || [])[0], sid = (home.match(/ownerid["']?\s*[:=]\s*["']?(\d{6,10})/i) || [])[1];
+  if (!tok || !sid) throw new Error('raydan: no Ecwid token/store id');
+  const api = q => get(`https://app.ecwid.com/api/v3/${sid}/${q}${q.includes('?') ? '&' : '?'}token=${tok}`).then(t => JSON.parse(t || '{}'));
+  const cats = {};
+  for (const c of (await api('categories?limit=100')).items || []) cats[c.id] = [c.nameTranslated && c.nameTranslated.en || c.name, c.nameTranslated && c.nameTranslated.ar].filter(Boolean).join(' | ');
+  const clean = x => String(x || '').replace(/\s+I\s+/g, ' · ').replace(/\s+/g, ' ').trim();
   const all = [];
-  for (const u of urls) { const it = parseLdProduct(await get(u), u, 'raydan | ريدان'); if (it) all.push(it); await sleep(300); }
-  console.log('raydan', urls.length, all.length);
+  for (let off = 0; off < 2000; off += 100) {
+    const [en, ar] = await Promise.all([api(`products?enabled=true&limit=100&offset=${off}`), api(`products?enabled=true&limit=100&offset=${off}&lang=ar`)]);
+    const arName = {}; (ar.items || []).forEach(x => { arName[x.id] = clean(x.name); });
+    for (const x of en.items || []) {
+      if (!x.inStock || !(x.price > 0) || !x.url) continue;
+      const u = String(x.url).replace(/^https:\/\/raydan\.net\/(?!ar\/)/, B + '/ar/');   // صفحة المنتج بالعربي
+      all.push({ t: clean(x.name), p: x.price, i: x.hdThumbnailUrl || x.imageUrl || '', u, o: x.compareToPrice > x.price ? x.compareToPrice : 0,
+        tags: ['raydan | ريدان | دار ريدان للعطور', arName[x.id], ...(x.categoryIds || []).map(id => cats[id])].filter(Boolean).join(' | ') });
+    }
+    if ((en.items || []).length < 100) break;
+  }
+  console.log('raydan', all.length);
   return { updated: new Date().toISOString(), cur: 'OMR', store: B, brands: [], items: all.map(pack) };
 }
 
