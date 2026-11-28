@@ -1,16 +1,9 @@
-const { chromium, devices } = require('playwright'); const fs = require('fs'); const OUT = process.env.OUT || 'probe-out'; fs.mkdirSync(OUT, { recursive: true }); const lines = []; const log = (...a) => { const s = a.join(' '); console.log(s); lines.push(s); fs.writeFileSync(OUT + '/report.txt', lines.join('\n')); };
-(async () => { const b = await chromium.launch(); const ctx = await b.newContext({ ...devices['Desktop Chrome'] });
-  await ctx.addInitScript(() => { localStorage.setItem('qarin.lang', 'ar'); localStorage.setItem('qarin.instHide', String(Date.now())); });
-  
-  const p = await ctx.newPage(); p.setDefaultTimeout(8000);
-  for (const q of ['قهوة', 'كبسولات', 'coffee']) {
-    await p.goto('https://abtkar2011-bot.github.io/Qarin/index.html#coffee'); await p.waitForTimeout(2500);
-    await p.fill('#cfQ', q); await p.press('#cfQ', 'Enter'); await p.waitForTimeout(6000);
-    const chip = p.locator('[data-cf="kind"][data-v="beans"]'); if (!(await chip.count())) { log(q, 'no beans chip'); continue; }
-    await chip.click(); await p.waitForTimeout(1500);
-    for (let i = 0; i < 6; i++) { const more = p.locator('#moreBtn, .more-btn'); if (await more.count() && await more.first().isVisible()) { await more.first().click(); await p.waitForTimeout(500); } }
-    const titles = await p.locator('.pcard').evaluateAll(a => a.map(x => ((x.querySelector('h3, .ptitle, .title') || {}).textContent || '').trim() + ' @ ' + ((x.querySelector('.pstore span') || {}).textContent || '')));
-    const caps = titles.filter(t => /capsul|caps\b|pods?\b|nespresso|dolce|gusto|vertuo|k-?cup|tassimo|lungo|ristretto|a modo|كبسول|كابسول|نسبريسو|نيسبريسو|نسبرسو|نيسبرسو|دولتشي|دولشي|جوستو|غوستو|بودز/i.test(t)); log('sample', JSON.stringify(titles.slice(0,5)));
-    log(q, '| beans cards', titles.length, '| capsule-like', caps.length); caps.slice(0, 40).forEach(t => log('   ', t.slice(0, 110)));
-  }
-  await b.close(); })();
+const fs = require('fs'); const OUT = process.env.OUT || 'probe-out'; fs.mkdirSync(OUT, { recursive: true });
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+(async () => { const L = [];
+  for (const u of ['https://raydanuae.com/ar-om/', 'https://raydanuae.com/', 'https://raydanuae.com/sitemap_products.xml', 'https://raydanuae.com/sitemap.xml', 'https://raydan.om/', 'https://www.raydanuae.com/ar-om/']) {
+    try { const r = await fetch(u, { headers: { 'user-agent': UA, 'accept-language': 'ar' }, redirect: 'follow', signal: AbortSignal.timeout(25000) }); const t = await r.text();
+      L.push(['##', u, r.status, r.url, 'len', t.length, 'closed:', /هذا المتجر غير متاح|store is (not|un)available/i.test(t), 'title:', ((t.match(/<title[^>]*>([^<]{0,90})/i) || [])[1] || '').trim(), 'products:', (t.match(/\/products\//g) || []).length].join(' '));
+      if (/sitemap/.test(u)) L.push(t.slice(0, 600));
+    } catch (e) { L.push('## ' + u + ' ERR ' + e.message); } }
+  fs.writeFileSync(OUT + '/report.txt', L.join('\n')); console.log(L.join('\n')); })();
