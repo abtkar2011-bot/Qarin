@@ -1090,6 +1090,8 @@ body.perf-view .hero, body.perf-view .search-row, body.perf-view .src-line, body
                     url: q => 'https://oudworlds.com/?post_type=product&s=' + qp(q) },
     artal:        { name: 'أرتال', color: '#6D597A', text: '#FFFFFF', bar: '#6D597A', tagline: 'عطور عربية فاخرة',
                     url: q => 'https://artalofficial.com/?post_type=product&s=' + qp(q) },
+    raydan:       { name: 'ريدان', color: '#9C6644', text: '#FFFFFF', bar: '#9C6644', tagline: 'عطور ولبان عماني ومنتجات للجسم',
+                    url: () => 'https://raydanuae.com/ar-om/' },
     ibraq:        { name: 'إبراق', color: '#334E68', text: '#FFFFFF', bar: '#334E68', tagline: 'عطور وأطقم هدايا',
                     url: () => 'https://oman.ibraqperfumes.com/ar' },
     almajed:      { name: 'الماجد للعود', color: '#5C3D2E', text: '#FFFFFF', bar: '#5C3D2E', tagline: 'عطور ودهن عود ومعمول',
@@ -2109,6 +2111,7 @@ body.perf-view .hero, body.perf-view .search-row, body.perf-view .src-line, body
     boulevard: Object.assign({ file: 'data/p/boulevard.json' }, PERF_FEED, { dupeRe: /(^|[\s\-–|])sadeem\b/i }),
     oudworlds: Object.assign({ file: 'data/p/oudworlds.json' }, PERF_FEED, { dupeAny: true }),
     artal: Object.assign({ file: 'data/p/artal.json' }, PERF_FEED),
+    raydan: Object.assign({ file: 'data/p/raydan.json' }, PERF_FEED),
     ibraq: Object.assign({ file: 'data/p/ibraq.json' }, PERF_FEED),
     almajed: Object.assign({ file: 'data/p/almajed.json' }, PERF_FEED),
     nawader: Object.assign({ file: 'data/p/nawader.json' }, PERF_FEED, { perUsd: () => 3.6725 }),
@@ -2226,7 +2229,8 @@ body.perf-view .hero, body.perf-view .search-row, body.perf-view .src-line, body
   // أسماء الماركات في كل متجر شريك (ملف صغير) عشان نعرف إن «ديور» أو «سيرافي» تخص متجر معيّن
   let partnerIndex = null;
   const partnerIndexP = fetch('data/p/index.json').then(r => r.ok ? r.json() : null).then(d => (partnerIndex = d)).catch(() => null);
-  const loadPartner = k => partnerData[k] || (partnerData[k] = fetch(PARTNER_FEEDS[k].file).then(r => r.ok ? r.json() : null).catch(() => null));
+  // المتجر اللي مو في index.json (مقفول أو واقف، مثل ريدان) ما نطلب ملفه. ولما يرجع يفتح، يرجع يطلع في قارِن بروحه
+  const loadPartner = k => partnerData[k] || (partnerData[k] = partnerIndexP.then(ix => ix && !ix[k] ? null : fetch(PARTNER_FEEDS[k].file).then(r => r.ok ? r.json() : null)).catch(() => null));
   const coffeeKeys = () => KEYS.filter(k => PARTNER_FEEDS[k] && PARTNER_FEEDS[k].syn);
   function perfKeys() { return KEYS.filter(k => PARTNER_FEEDS[k] && PARTNER_FEEDS[k].perf); }
   // ترجمة من القاموس بس (بدون ترجمات خدمة الترجمة المحفوظة)
@@ -2243,7 +2247,7 @@ body.perf-view .hero, body.perf-view .search-row, body.perf-view .src-line, body
   // تاريخ أسعار المتاجر الشريكة (data/h، يتسجل كل يوم): نحوله لنفس شكل تاريخ علي إكسبريس
   // [أيام التسجيل، أقل، أعلى، سعر قبل أسبوع، (قبل كم يوم، السعر)...] بالسنت
   const HISTD = {}, HISTP = {};
-  const loadHist = k => HISTP[k] || (HISTP[k] = fetch('data/h/' + k + '.json').then(r => r.ok ? r.json() : null).catch(() => null).then(d => (HISTD[k] = d)));
+  const loadHist = k => HISTP[k] || (HISTP[k] = partnerIndexP.then(ix => ix && !ix[k] ? null : fetch('data/h/' + k + '.json').then(r => r.ok ? r.json() : null)).catch(() => null).then(d => (HISTD[k] = d)));
   function partnerHist(k, url, F) {
     const d = HISTD[k], arr = d && d.h && d.h[url];
     if (!arr || arr.length < 2) return 0;
