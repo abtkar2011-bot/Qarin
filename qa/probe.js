@@ -1,7 +1,7 @@
 const fs = require('fs'); const OUT = process.env.OUT || 'probe-out'; fs.mkdirSync(OUT, { recursive: true });
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 const get = u => fetch(u, { headers: { 'user-agent': UA, 'accept-language': 'ar' }, signal: AbortSignal.timeout(25000) }).then(r => r.text());
-(async () => { const L = []; const W = () => fs.writeFileSync(OUT + '/report.txt', L.join('\n'));
+(async () => { const L = []; const W = () => fs.writeFileSync(OUT + '/report.txt', L.join('\n')); W(); process.on('unhandledRejection', e => { L.push('UNHANDLED ' + e.message); W(); }); try {
   const sm = await get('https://raydan.net/sitemap.xml'); const locs = [...sm.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
   L.push('locs ' + locs.length); L.push(locs.slice(0, 40).join('\n')); W();
   const home = await get('https://raydan.net/');
@@ -15,4 +15,4 @@ const get = u => fetch(u, { headers: { 'user-agent': UA, 'accept-language': 'ar'
     const ld = (t.match(/<script type="application\/ld\+json"[^>]*>([\s\S]{0,700})/) || [])[1]; if (ld) L.push('ld: ' + ld.replace(/\s+/g, ' ').slice(0, 600)); W();
   }
   for (const tk of toks) for (const id of ids.map(x => x.split('=')[1]).slice(0, 3)) { try { const r = await fetch(`https://app.ecwid.com/api/v3/${id}/products?limit=2&token=${tk}`, { signal: AbortSignal.timeout(20000) }); const t = await r.text(); L.push('api ' + id + ' ' + r.status + ' ' + t.slice(0, 500)); W(); } catch (e) { L.push('api err ' + e.message); } }
-  W(); console.log(L.join('\n')); })();
+  } catch (e) { L.push('ERR ' + e.stack); } W(); console.log(L.join('\n')); })();
