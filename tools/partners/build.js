@@ -175,21 +175,28 @@ async function bunalqassab() {
 // ePanda (السيب): أودو — كل صفحات المتجر، وأقسامه (مطاحن، V60، محاصيل…) تصير وسوم
 async function epanda() {
   const B = 'https://www.epandaom.com', items = new Map();
-  for (let page = 1; page <= 15; page++) {
+  // من ديسمبر 2026 المتجر صار يتجاهل ppg=200 ويعرض 24 منتج بالصفحة: نكمل الصفحات لين ما يجي شي جديد
+  for (let page = 1; page <= 90; page++) {
     const html = await get(`${B}/en/shop${page > 1 ? '/page/' + page : ''}?ppg=200`);
     const got = parseOdoo(html, B, 'epanda');
     let fresh = 0;
     for (const it of got) if (!items.has(it.u)) { items.set(it.u, it); fresh++; }
     console.log('epanda page', page, got.length, items.size);
-    if (got.length < 200 || !fresh) break;
+    if (got.length < 10 || !fresh) break;
     await sleep(700);
   }
   const cats = [...new Set(locs(await get(B + '/sitemap.xml')).map(u => (u.match(/\/shop\/category\/([^/?#]+)$/) || [])[1]).filter(Boolean))].slice(0, 80);
   for (const c of cats) {
-    const html = await get(`${B}/en/shop/category/${c}?ppg=200`);
-    const crumbs = [...html.matchAll(/breadcrumb-item[^>]*>\s*(?:<a[^>]*>)?\s*<span[^>]*>([^<]+)<\/span>|breadcrumb-item[^>]*>\s*<a[^>]*>([^<]+)<\/a>/g)].map(m => ent(m[1] || m[2])).filter(n => n && !/^products$/i.test(n));
-    const name = crumbs.slice(-2).join(' | ');
-    if (name) for (const it of parseOdoo(html, B, 'epanda')) { const x = items.get(it.u); if (x && !x.tags.includes(name)) x.tags += ' | ' + name; }
+    let name = '';
+    for (let page = 1; page <= 20; page++) {   // صفحات القسم (24 منتج بالصفحة)
+      const html = (await get(`${B}/en/shop/category/${c}${page > 1 ? '/page/' + page : ''}?ppg=200`)) || '';
+      if (page === 1) name = [...html.matchAll(/breadcrumb-item[^>]*>\s*(?:<a[^>]*>)?\s*<span[^>]*>([^<]+)<\/span>|breadcrumb-item[^>]*>\s*<a[^>]*>([^<]+)<\/a>/g)].map(m => ent(m[1] || m[2])).filter(n => n && !/^products$/i.test(n)).slice(-2).join(' | ');
+      if (!name) break;
+      const got = parseOdoo(html, B, 'epanda'); let tagged = 0;
+      for (const it of got) { const x = items.get(it.u); if (x && !x.tags.includes(name)) { x.tags += ' | ' + name; tagged++; } }
+      if (got.length < 10 || !tagged) break;
+      await sleep(400);
+    }
     await sleep(500);
   }
   console.log('epanda categories', cats.length);
