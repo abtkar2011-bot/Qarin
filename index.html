@@ -1239,6 +1239,8 @@ body.perf-view .hero, body.perf-view .search-row, body.perf-view .src-line, body
   // ================= أدوات =================
   // إتسي يرسل العناوين فيها &quot; و&#39; — نرجعها حروف عادية
   const unEnt = s => String(s || '').replace(/&(quot|#39|apos|amp|lt|gt|nbsp|#(\d+)|#x([0-9a-f]+));/gi, (m, n, d, h) => d ? String.fromCodePoint(+d) : h ? String.fromCodePoint(parseInt(h, 16)) : ({ quot: '"', '#39': "'", apos: "'", amp: '&', lt: '<', gt: '>', nbsp: ' ' })[n.toLowerCase()]);
+  // نكتب خاصية الصورة عن طريق هالدالة (مو مكتوبة نصًا داخل القالب) عشان المتصفح ما يحسبها روابط صور ويطلبها وهو يقرأ الصفحة
+  const srcAttr = u => 'src="' + u + '"';
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const $ = id => document.getElementById(id);
 
@@ -3934,7 +3936,7 @@ body.perf-view .hero, body.perf-view .search-row, body.perf-view .src-line, body
   function productCard(p) {
     const d = discountPct(p);
     return `<article class="pcard${p.badges.includes('best') ? ' is-best' : ''}">
-      <div class="img"><img referrerpolicy="no-referrer" src="${p.image}" alt="" loading="lazy">${actsHtml(p)}${d >= 5 ? `<span class="disc">-${d}%</span>` : ''}
+      <div class="img"><img referrerpolicy="no-referrer" ${srcAttr(p.image)} alt="" loading="lazy">${actsHtml(p)}${d >= 5 ? `<span class="disc">-${d}%</span>` : ''}
         <div class="badges">${p.badges.map(b => `<span class="badge ${b}">${BADGES[b]}</span>`).join('')}</div></div>
       <div class="pbody">
         <div class="pstore">${dotI(p.platform)}<span>${PLATFORMS[p.platform].name}</span></div>
@@ -3953,7 +3955,7 @@ body.perf-view .hero, body.perf-view .search-row, body.perf-view .src-line, body
     const d = discountPct(p);
     const pl = PLATFORMS[p.platform];
     return `<section class="best-card" aria-label="الخيار الأفضل">
-      <div class="img"><img referrerpolicy="no-referrer" src="${p.image}" alt="">${pill(p.platform)}</div>
+      <div class="img"><img referrerpolicy="no-referrer" ${srcAttr(p.image)} alt="">${pill(p.platform)}</div>
       <div class="body">
         <span class="ribbon">الخيار الأفضل لهذا البحث</span>
         <h3>${esc(p.title)}</h3>
@@ -4025,7 +4027,7 @@ body.perf-view .hero, body.perf-view .search-row, body.perf-view .src-line, body
     return `<div class="table-wrap"><table class="dt">
       <thead><tr><th scope="col" class="c-img">الصورة</th><th scope="col" class="c-prod">المنتج</th><th scope="col">المنصة</th>${th('price', 'السعر')}${th('rating', 'التقييم')}${th('reviews', 'المراجعات')}${th('score', 'مؤشر القيمة')}<th scope="col">التوصيل (أيام)</th><th scope="col">شحن مجاني</th><th scope="col" class="c-go">الرابط</th></tr></thead>
       <tbody>${rows.map(p => `<tr>
-        <td class="c-img"><img referrerpolicy="no-referrer" src="${p.image}" alt=""></td>
+        <td class="c-img"><img referrerpolicy="no-referrer" ${srcAttr(p.image)} alt=""></td>
         <td class="c-prod"><div class="t">${esc(p.title)}</div></td>
         <td class="c-plat"><span class="lbl">المنصة</span>${pill(p.platform, true)}</td>
         <td class="n"><span class="lbl">السعر</span><b>${money(p.price)}</b></td>
@@ -4067,7 +4069,7 @@ body.perf-view .hero, body.perf-view .search-row, body.perf-view .src-line, body
       const pl = PLATFORMS[pk] || { name: pk, color: '#666', text: '#fff' };
       const sub = groups[pk].reduce((a, k) => a + (cart[k].price + (cart[k].ship || 0)) * cart[k].qty, 0); grand += sub;
       const rows = groups[pk].map(k => { const c = cart[k]; return `<div class="bk-row cart-row">
-          ${safeUrl(c.image) ? `<img referrerpolicy="no-referrer" src="${esc(safeUrl(c.image))}" alt="">` : '<span style="font-size:26px;text-align:center">🛍️</span>'}
+          ${safeUrl(c.image) ? `<img referrerpolicy="no-referrer" ${srcAttr(esc(safeUrl(c.image)))} alt="">` : '<span style="font-size:26px;text-align:center">🛍️</span>'}
           <div style="min-width:0"><a class="tt" href="${esc(safeUrl(c.url) || '#')}" target="_blank" rel="noopener noreferrer" title="${esc(c.title)}">${esc(c.title)}</a>
             <div class="qty"><button type="button" data-qty="${esc(k)}" data-d="-1" aria-label="أنقص">−</button><b class="num">${c.qty}</b><button type="button" data-qty="${esc(k)}" data-d="1" aria-label="زِد">+</button>
             <button type="button" data-cart-del="${esc(k)}" aria-label="احذف">🗑️</button></div></div>
@@ -4206,7 +4208,7 @@ body.perf-view .hero, body.perf-view .search-row, body.perf-view .src-line, body
   function linkHtml() {
     const L = state.link;
     if (!L || L.query !== state.query) return '';
-    return `<div class="link-box">${L.image ? `<img referrerpolicy="no-referrer" src="${esc(L.image)}" alt="">` : '<span style="font-size:30px">🔗</span>'}
+    return `<div class="link-box">${L.image ? `<img referrerpolicy="no-referrer" ${srcAttr(esc(L.image))} alt="">` : '<span style="font-size:30px">🔗</span>'}
       <div><b>🔗 المنتج اللي لصقت رابطه${L.site ? ` من ${esc(L.site)}` : ''}</b><small title="${esc(L.title || L.url)}">${esc(L.title || L.url)}</small>
       دوّرنا عليه باسم «${esc(L.query)}» في ${KEYS.length} ${arC(KEYS.length, 'متاجر', 'متجر')}. إذا النتائج مو دقيقة، عدّل كلمات البحث فوق.</div></div>`;
   }
@@ -4375,7 +4377,7 @@ body.perf-view .hero, body.perf-view .search-row, body.perf-view .src-line, body
       const tags = [b === cheap ? 'أرخص سلة' : '', b === value ? 'أفضل قيمة' : ''].filter(Boolean);
       return `<article class="bk-card${tags.length ? ' win' : ''}"><header><b>${dotI(b.k)}${pl.name}</b>${tags.map(t => `<span class="bk-tag">${t}</span>`).join('')}</header>
         <ol class="bk-items">${b.items.map(x => { const id = b.k + ':' + x.i; return x.p
-          ? `<li><img referrerpolicy="no-referrer" src="${x.p.image}" alt="" loading="lazy"><div><span class="bk-q"><bdi>${esc(x.q)}</bdi></span>${x.mine ? '<span class="bk-mine">اختيارك</span>' : ''}<a class="bk-t" href="${esc(x.p.url)}" target="_blank" rel="noopener noreferrer">${esc(x.p.title)}</a><div class="bk-m"><b>${money(tot(x.p))}</b>${x.p.unrated ? '' : ` · ★ <bdi>${ratingNum(x.p)}</bdi>`}</div></div>
+          ? `<li><img referrerpolicy="no-referrer" ${srcAttr(x.p.image)} alt="" loading="lazy"><div><span class="bk-q"><bdi>${esc(x.q)}</bdi></span>${x.mine ? '<span class="bk-mine">اختيارك</span>' : ''}<a class="bk-t" href="${esc(x.p.url)}" target="_blank" rel="noopener noreferrer">${esc(x.p.title)}</a><div class="bk-m"><b>${money(tot(x.p))}</b>${x.p.unrated ? '' : ` · ★ <bdi>${ratingNum(x.p)}</bdi>`}</div></div>
             <div class="bk-ops">${bkList(b.k, x.i).length > 1 ? `<button type="button" data-bk-swap="${id}">تغيير</button>` : ''}<button type="button" class="bk-x" data-bk-del="${id}" aria-label="شيله من السلة" title="شيله من السلة">✕</button></div></li>`
           : x.removed
           ? `<li class="miss removed"><div><span class="bk-q"><bdi>${esc(x.q)}</bdi></span><div class="bk-m">شلته من السلة <button type="button" class="bk-undo" data-bk-undo="${id}">رجّعه</button></div></div></li>`
@@ -4403,7 +4405,7 @@ body.perf-view .hero, body.perf-view .search-row, body.perf-view .src-line, body
     $('swapTitle').innerHTML = `بديل «${esc(state.basket.queries[i])}» <small class="sw-store">${dotI(k)}${PLATFORMS[k].name}</small>`;
     $('swapBody').innerHTML = `<div class="sw-sort" role="radiogroup">${[['best', 'الأفضل'], ['cheap', 'الأرخص'], ['rated', 'الأعلى تقييمًا']].map(([v, l]) =>
       `<button type="button" role="radio" aria-checked="${v === sort}" class="${v === sort ? 'on' : ''}" data-sw-sort="${v}">${l}</button>`).join('')}</div>
-      <div class="sw-list">${rows.map(p => `<button type="button" class="sw-item${pkey(p) === cur ? ' on' : ''}" data-sw-pick="${esc(pkey(p))}"><img referrerpolicy="no-referrer" src="${p.image}" alt="" loading="lazy">
+      <div class="sw-list">${rows.map(p => `<button type="button" class="sw-item${pkey(p) === cur ? ' on' : ''}" data-sw-pick="${esc(pkey(p))}"><img referrerpolicy="no-referrer" ${srcAttr(p.image)} alt="" loading="lazy">
         <span><span class="t">${esc(p.title)}</span><span class="m">${p.unrated ? '' : `★ <bdi>${ratingNum(p)}</bdi>`}</span></span>
         <span><span class="pr">${money(tot(p))}</span>${pkey(p) === cur ? '<span class="cur">✓ الحالي</span>' : ''}</span></button>`).join('')}</div>`;
     openModal('swapModal');
@@ -4569,7 +4571,7 @@ body.perf-view .hero, body.perf-view .search-row, body.perf-view .src-line, body
   // بطاقة صغيرة للصف الأفقي (صورة، المتجر، الاسم، السعر، زر المتجر)
   function lookCard(p) {
     const d = discountPct(p);
-    return `<article class="vs-card"><div class="vs-img"><img referrerpolicy="no-referrer" src="${p.image}" alt="" loading="lazy">${d >= 5 ? `<span class="disc">-${d}%</span>` : ''}</div>
+    return `<article class="vs-card"><div class="vs-img"><img referrerpolicy="no-referrer" ${srcAttr(p.image)} alt="" loading="lazy">${d >= 5 ? `<span class="disc">-${d}%</span>` : ''}</div>
       <div class="pstore">${dotI(p.platform)}<span>${PLATFORMS[p.platform].name}</span></div>
       <div class="vs-t" title="${esc(p.title)}">${esc(p.title)}</div>
       <div class="prices"><span class="price">${money(p.price)}</span></div>
@@ -4720,7 +4722,7 @@ body.perf-view .hero, body.perf-view .search-row, body.perf-view .src-line, body
     $('favList').innerHTML = keys.map(k => {
       const f = favs[k], diff = (f.last - f.saved) / f.saved * 100;
       const ch = Math.abs(diff) < 1 ? '<span class="muted">نفس السعر</span>' : diff < 0 ? `<span class="down">📉 نزل ${Math.abs(diff).toFixed(0)}%</span>` : `<span class="up">📈 ارتفع ${diff.toFixed(0)}%</span>`;
-      return `<div class="fav-row">${safeUrl(f.image) ? `<img referrerpolicy="no-referrer" src="${esc(safeUrl(f.image))}" alt="">` : '<span style="font-size:28px;text-align:center">🛍️</span>'}
+      return `<div class="fav-row">${safeUrl(f.image) ? `<img referrerpolicy="no-referrer" ${srcAttr(esc(safeUrl(f.image)))} alt="">` : '<span style="font-size:28px;text-align:center">🛍️</span>'}
         <div style="min-width:0"><div class="t" title="${esc(f.title)}">${esc(f.title)}</div>
         <div class="sub">${PLATFORMS[f.platform] ? PLATFORMS[f.platform].name : ''} · حفظته بـ ${money(f.saved)} · آخر سعر ${money(f.last)} · ${ch}</div></div>
         <div class="acts">${f.q ? `<button type="button" data-fav-search="${esc(f.q)}">🔄 تحقق</button>` : ''}${safeUrl(f.url) ? `<a href="${esc(safeUrl(f.url))}" target="_blank" rel="noopener noreferrer">فتح ↗</a>` : ''}<button type="button" data-fav-del="${esc(k)}">🗑️</button></div></div>`;
@@ -4750,7 +4752,7 @@ body.perf-view .hero, body.perf-view .search-row, body.perf-view .src-line, body
     const row = (label, f) => `<tr><th scope="row">${label}</th>${cmp.map(f).join('')}</tr>`;
     const cell = (win, html) => `<td class="${win ? 'win' : ''}">${html}</td>`;
     $('cmpBody').innerHTML = `<table class="cmp-table"><tbody>
-      ${row('', p => `<td><img referrerpolicy="no-referrer" src="${p.image}" alt=""></td>`)}
+      ${row('', p => `<td><img referrerpolicy="no-referrer" ${srcAttr(p.image)} alt=""></td>`)}
       ${row('المنتج', p => `<td style="font-weight:700">${esc(p.title)}</td>`)}
       ${row('المتجر', p => `<td>${pill(p.platform, true)}</td>`)}
       ${row('السعر', p => cell(p.price === minP, `${money(p.price)}${p.price === minP ? '<br>💰 الأرخص' : ''}`))}
