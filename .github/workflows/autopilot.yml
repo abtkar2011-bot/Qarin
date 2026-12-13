@@ -104,7 +104,7 @@ jobs:
           done
           git push -q --force origin HEAD:coffee-stores || true
           # الدفع بتوكن التشغيل ما يشغّل التحديث بروحه، فنشغّله هني
-          gh workflow run feed.yml --ref main
+          gh workflow run feed.yml --ref main -f quick=yes
       - name: Reply
         if: steps.c.outputs.changed == 'yes'
         env:

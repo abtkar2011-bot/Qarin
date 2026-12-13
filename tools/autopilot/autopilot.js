@@ -90,7 +90,12 @@ async function build() {
   const h = await rawFile('health.json', 'health-out');
   const log = await rawFile('log.json', 'health-out');
   if (!h || !Array.isArray(log) || log.length < 2) return;
-  const prev = log[log.length - 2];
+  // نقارن بس تشغيلات قرت المتاجر فعلاً. النشر السريع (بعد رفع ملف أو كود) يستخدم القوائم المحفوظة وما عنده حالة المتاجر،
+  // فلو قارنّاه كان التنبيه يفتح ويتسكّر ويرجع يفتح كل يوم.
+  const real = d => d && (d.fresh != null ? d.fresh : d.event !== 'push');
+  if (!real(h)) { console.log('quick publish: no store check'); return; }
+  const prev = log.slice(0, -1).reverse().find(real);
+  if (!prev) return;
   const bad = new Set([...(h.warn || []), ...(h.off || [])]);
   const wasBad = new Set([...(prev.warn || []), ...(prev.off || [])]);
   const healed = new Set(h.healed || []), wasHealed = new Set(prev.healed || []);
@@ -225,7 +230,7 @@ async function code() {
     msg = `🗑️ ${c ? `انحذف الكود ${c} من ${st.name}` : `انحذفت كل أكواد ${st.name}`}. بيختفي من قارِن خلال 10 دقايق تقريباً.`;
   } else {
     rest.push({ t: `خصم ${x} من ${st.name} لزوار قارِن`, c, u: st.home, s: st.name, pk: key, x, ...(e ? { e } : {}), a: today });
-    msg = `✅ انضاف كود **${c}** (خصم ${x}) لـ ${st.name}${e ? ' — ينتهي ' + e : ''}.\n\nبيطلع في قارِن على منتجات ${st.name} وفي صفحة الكوبونات خلال 10 دقايق تقريباً: ${SITE}coupons.html`;
+    msg = `✅ انضاف كود **${c}** (خصم ${x}) لـ ${st.name}${e ? ' — ينتهي ' + e : ''}.\n\nبيطلع في قارِن على منتجات ${st.name} وفي صفحة الكوبونات خلال 10 دقايق تقريباً (ولو التحديث اليومي شغال وقتها، بعد ما يخلص): ${SITE}coupons.html`;
   }
   data.coupons = rest;
   fs.writeFileSync(file, JSON.stringify(data, null, 1) + '\n');

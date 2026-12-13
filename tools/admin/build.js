@@ -48,6 +48,7 @@ fs.mkdirSync(OUT, { recursive: true });
   const day = { at: data.built, event: data.event, run: data.run, steps: data.steps, products: data.totals.products, storesOn: data.totals.storesOn,
     prints: data.totals.prints, coupons: data.coupons.n, pages: data.pages, deals: deals ? deals.items.length : 0,
     warn: stores.filter(s => s.status === 'warn').map(s => s.k), off: stores.filter(s => s.status === 'off').map(s => s.k),
+    fresh: !!(run && run.stores),   // المتاجر انقرت فعلاً في هالتشغيل (مو نشر سريع بقوائم محفوظة)
     healed: run && run.stores ? Object.keys(run.stores).filter(k => run.stores[k].ok && run.stores[k].healed) : [] };
   const prev = readJ(process.env.HEALTH_PREV || '/tmp/hp/log.json', []);
   const log = (Array.isArray(prev) ? prev : []).concat([day]).filter(d => Date.parse(d.at) > now - 45 * 864e5).slice(-300);
