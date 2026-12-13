@@ -156,16 +156,17 @@ async function weekly() {
     `- **المتاجر الشغالة:** ${h.storesOn} من ${(h.stores || []).length}`,
     `- **الكوبونات:** ${num(h.coupons)} — **صفحات المقارنة:** ${num(h.pages)} — **العروض:** ${num(h.deals)}`,
     `- **بصمات الصور (البحث بالصورة):** ${num(h.prints)}`,
-    fr ? `- **التحديث اليومي:** نجح ${fr.ok} من ${fr.all}` : '',
-    sr ? `- **الستوري اليومية:** انعملت ${sr.ok} من ${sr.all}` : '',
+    fr ? `- **التحديث اليومي:** نجح ${fr.ok} من ${fr.all}` : null,
+    sr ? `- **الستوري اليومية:** انعملت ${sr.ok} من ${sr.all}` : null,
     '',
     probs.length ? '### متاجر تحتاج انتباه' : '### ✅ كل المتاجر شغالة',
+    '',
     ...probs.map(s => `- ${s.status === 'off' ? '⛔' : '⚠️'} **${s.name}**: ${s.msg || (s.age ? `آخر تحديث قبل ${s.age} يوم` : '')}`),
-    healedWeek.length ? `\n### 🩹 صلّحت نفسها هالأسبوع\n${healedWeek.map(k => '- ' + name(k)).join('\n')}` : '',
+    healedWeek.length ? `\n### 🩹 صلّحت نفسها هالأسبوع\n${healedWeek.map(k => '- ' + name(k)).join('\n')}` : null,
     '',
     `الزوار وكلمات البحث والكليكات: في صفحة الأدمن ${SITE}admin/`,
     'أرباح الأفلييت (Admitad وعلي إكسبرس): من لوحة كل شركة، ما تنقرأ من هني.',
-  ].filter(x => x !== '');
+  ].filter(x => x !== null);
   const it = await issue('📊 التقرير الأسبوعي', 'كل سبت الصبح ينزل هني تقرير الأسبوع.', ['تقرير']);
   await comment(it.number, L.join('\n'));
 }
