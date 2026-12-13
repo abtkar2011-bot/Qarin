@@ -131,8 +131,14 @@ function parseWoo(list, store = 'copper roastery', skip = /cafe beverages/i) {
 async function wooStore(B, store, skip, cur = 'OMR') {
   const all = [];
   for (let page = 1; page <= 10; page++) {
-    const txt = await get(`${B}/wp-json/wc/store/v1/products?per_page=100&page=${page}`);
-    let d = null; try { d = JSON.parse(txt); } catch (e) { /* */ }
+    let d = null;
+    // نجرب v1 وبعدين بدونها، ومرة ثانية بعد شوي (أحيانًا ترجع صفحة حماية مؤقتة بدل JSON)
+    for (const [v, wait] of [['v1/', 0], ['', 0], ['v1/', 4000]]) {
+      if (wait) await sleep(wait);
+      const txt = await get(`${B}/wp-json/wc/store/${v}products?per_page=100&page=${page}`);
+      try { d = JSON.parse(txt); } catch (e) { d = null; }
+      if (Array.isArray(d)) break;
+    }
     if (!Array.isArray(d) || !d.length) break;
     all.push(...parseWoo(d, store, skip)); console.log(store, 'page', page, all.length);
     if (d.length < 100) break;
@@ -280,32 +286,35 @@ async function almajed() {
   return { updated: new Date().toISOString(), cur: 'OMR', store: B, brands: [], items: all.map(pack) };
 }
 // زد: ريدان (روابط المنتجات من خريطة الموقع، والسعر بالريال العماني من نسخة /ar-om/)
-async function raydan() {
-  // ريدان انتقل من زد إلى Ecwid (raydan.net، نوفمبر 2026). نقرأ المنتجات من واجهة Ecwid العامة
-  // بالتوكن العام اللي في صفحتهم (نفس اللي يستخدمه متصفح أي زائر)، والأسعار بالريال العماني
-  const B = 'https://raydan.net';
+// Ecwid (مثل ريدان raydan.net): المنتجات من واجهة Ecwid العامة بالتوكن العام اللي في صفحة المتجر
+// (نفس اللي يستخدمه متصفح أي زائر). المتجر يقدر يكون عربي/إنجليزي: الاسم إنجليزي والعربي يروح للوسوم
+async function ecwidStore(B, tags, cur = 'OMR', arPath = true) {
   const home = (await get(B + '/')) || '';
   const tok = (home.match(/public_[A-Za-z0-9]{20,}/) || [])[0], sid = (home.match(/ownerid["']?\s*[:=]\s*["']?(\d{6,10})/i) || [])[1];
-  if (!tok || !sid) throw new Error('raydan: no Ecwid token/store id');
+  if (!tok || !sid) throw new Error('ecwid: no public token/store id');
   const api = q => get(`https://app.ecwid.com/api/v3/${sid}/${q}${q.includes('?') ? '&' : '?'}token=${tok}`).then(t => JSON.parse(t || '{}'));
   const cats = {};
   for (const c of (await api('categories?limit=100')).items || []) cats[c.id] = [c.nameTranslated && c.nameTranslated.en || c.name, c.nameTranslated && c.nameTranslated.ar].filter(Boolean).join(' | ');
   const clean = x => String(x || '').replace(/\s+I\s+/g, ' · ').replace(/\s+/g, ' ').trim();
+  const host = new URL(B).host.replace(/\./g, '\\.');
   const all = [];
-  for (let off = 0; off < 2000; off += 100) {
+  for (let off = 0; off < 3000; off += 100) {
     const [en, ar] = await Promise.all([api(`products?enabled=true&limit=100&offset=${off}`), api(`products?enabled=true&limit=100&offset=${off}&lang=ar`)]);
     const arName = {}; (ar.items || []).forEach(x => { arName[x.id] = clean(x.name); });
     for (const x of en.items || []) {
       if (!x.inStock || !(x.price > 0) || !x.url) continue;
-      const u = String(x.url).replace(/^https:\/\/raydan\.net\/(?!ar\/)/, B + '/ar/');   // صفحة المنتج بالعربي
+      const fc = (String(x.defaultDisplayedPriceFormatted || '').match(/[A-Z]{3}/) || [])[0];
+      if (fc && fc !== cur) continue;   // عملة غير متوقعة: ما نخاطر بسعر غلط
+      const u = arPath ? String(x.url).replace(new RegExp('^https://' + host + '/(?!ar/)'), B.replace(/\/$/, '') + '/ar/') : String(x.url);
       all.push({ t: clean(x.name), p: x.price, i: x.hdThumbnailUrl || x.imageUrl || '', u, o: x.compareToPrice > x.price ? x.compareToPrice : 0,
-        tags: ['raydan | ريدان | دار ريدان للعطور', arName[x.id], ...(x.categoryIds || []).map(id => cats[id])].filter(Boolean).join(' | ') });
+        tags: [tags, arName[x.id], ...(x.categoryIds || []).map(id => cats[id])].filter(Boolean).join(' | ') });
     }
     if ((en.items || []).length < 100) break;
   }
-  console.log('raydan', all.length);
-  return { updated: new Date().toISOString(), cur: 'OMR', store: B, brands: [], items: all.map(pack) };
+  return { updated: new Date().toISOString(), cur, store: B, brands: [], items: all.map(pack) };
 }
+// ريدان انتقل من زد إلى Ecwid (raydan.net، نوفمبر 2026)
+const raydan = () => ecwidStore('https://raydan.net', 'raydan | ريدان | دار ريدان للعطور');
 
 // متاجر أودو كبيرة بصفحات (محاصيل البن، مثلث): كل الصفحات، والأقسام من خريطة الموقع
 // (اسم القسم مكتوب في رابطه: «ادوات-القهوة-المقطرة-المطاحن-23») فيصير وسم للمنتج
@@ -404,7 +413,107 @@ async function spirithub() {
   return { updated: new Date().toISOString(), cur: 'OMR', store: B, brands: [], items: all.map(pack) };
 }
 
-module.exports = { parseVListing, parseShopify, parseWoo, parseOdoo, parseLdProduct, parseKyte };
+// ======================= قارِن يصلّح نفسه =======================
+// لو قارئ المتجر الخاص رجّع أقل من الحد (المتجر غيّر نظامه أو عنوانه أو طريقة الصفحات)، نجرب طرق عامة قبل ما نشيله:
+// نتبع تحويل الصفحة الرئيسية ونجرب www وبدونها، وبعدين Shopify ← WooCommerce ← Ecwid ← Odoo ← بيانات المنتج (JSON-LD) من خريطة الموقع.
+// ما نتخطى أي حماية: لو الموقع حاط Cloudflare أو صفحة «المتجر غير متاح» نوقف ونخليه.
+// والنتيجة ما تنقبل إلا إذا: العدد فوق الحد، والروابط على نفس دومين المتجر، والكلمات تشبه قائمته القديمة (عشان دومين منتهي أو صفحة إعلانات ما تعبي قارِن خربطة).
+const HOME = {
+  copper: ['https://copperroastery.com', 'copper roastery'],
+  bunalqassab: ['https://www.bunalqassab.com', 'bun al qassab | بن القصاب'],
+  spirithub: ['https://www.spirithubcafe.com', 'spirit hub'],
+  souqalbon: ['https://souqalbon.com', 'souq albon | سوق البن'],
+  epanda: ['https://www.epandaom.com', 'epanda | إي باندا'],
+  rawasi: ['https://www.rawasiom.com', 'rawasi | رواسي | specialty coffee beans | قهوة مختصة | محاصيل'],
+  yield: ['https://yield-oman.kyte.site', 'yield | ييلد'],
+  sura: ['https://www.suraroastery.om', 'sura roastery | سورا | specialty coffee beans | قهوة مختصة | محاصيل'],
+  fooh: ['https://fooh.store', 'fooh | فوح'],
+  mahaseel: ['https://mahaseelalbon.com', 'mahaseel albon'],
+  muthalath: ['https://www.muthalathstore.com', 'muthalath | مثلث'],
+  barista: ['https://barista-oman.kushk.om', 'barista oman | باريستا عمان'],
+  amouage: ['https://amouage.com', 'amouage | أمواج', 'USD'],
+  swissarabian: ['https://om.swissarabian.com', 'swiss arabian | سويس أرابيان'],
+  asgharali: ['https://om.asgharali.com', 'asgharali | أصغر علي'],
+  omanluxury: ['https://omanluxury.store', 'oman luxury | عمان لكشري'],
+  alhajis: ['https://alhajisoman.com', 'al hajis | الحاجي'],
+  oudbank: ['https://oudbank.com', 'the oud bank | بنك العود'],
+  boulevard: ['https://boulevardperfumes.com', 'boulevard perfumes | بوليفارد'],
+  oudworlds: ['https://oudworlds.com', 'oud worlds | عالم العود'],
+  raydan: ['https://raydan.net', 'raydan | ريدان | دار ريدان للعطور'],
+  ibraq: ['https://oman.ibraqperfumes.com', 'ibraq | إبراق'],
+  almajed: ['https://om.almajed4oud.com', 'al majed oud | الماجد للعود'],
+  artal: ['https://artalofficial.com', 'artal | أرتال'],
+  nawader: ['https://nwaderoud.com', 'nawader oud | نوادر العود', 'AED'],
+  alkhanjar: ['https://www.alkhanjar.om', 'al khanjar | الخنجر للعطور'],
+  openhagen: ['https://openhagen.com', 'openhagen | guitar wall mount | ukulele | speaker | home decor design | حامل جيتار | ديكور', 'USD'],
+  woodestic: ['https://woodestic.com', 'woodestic | wooden board games | wooden table games | game | crokinole | billiards | ألعاب طاولة خشب | لعبة طاولة | كروكينول', 'USD'],
+};
+// صفحة حماية أو متجر مقفل (مو أي صفحة فيها سكربت Cloudflare العادي)
+const isBlocked = r => ((r.status === 403 || r.status === 503 || r.status === 429) && /just a moment|cf-chl|one moment, please|attention required|access denied/i.test(r.text.slice(0, 30000)))
+  || /<title>[^<]*(just a moment|one moment, please|attention required)/i.test(r.text.slice(0, 5000))
+  || (r.text.length < 80000 && /هذا المتجر غير متاح|store is (?:not |un)available/i.test(r.text));
+async function page(u) {
+  try { const r = await fetch(u, { headers: { 'user-agent': UA, 'accept-language': 'en' }, redirect: 'follow', signal: AbortSignal.timeout(30000) }); return { status: r.status, url: r.url, text: await r.text() }; }
+  catch (e) { return null; }
+}
+const words = items => new Set(items.flatMap(r => String(r[0]).toLowerCase().split(/[^a-z0-9؀-ۿ]+/).filter(w => w.length >= 3)));
+async function ldStore(origin, tags, cur, allowed) {
+  const urls = new Set(), seen = new Set(), queue = [origin + '/sitemap.xml', origin + '/sitemap_index.xml', origin + '/sitemap_products_1.xml'];
+  for (let i = 0; i < queue.length && i < 15; i++) {
+    for (const l of locs(await get(queue[i], 2))) {
+      if (/\.xml(\?|$)/i.test(l)) { if (/product|sitemap_products|p-sitemap/i.test(l) && !seen.has(l)) { seen.add(l); queue.push(l); } }
+      else if (/\/(product|products|p)\/[^/?#]+\/?$/i.test(l) || /-p\d+\/?$/.test(l)) urls.add(l);
+    }
+  }
+  const list = [...urls].filter(u => { try { return allowed.has(new URL(u).host); } catch (e) { return false; } }).slice(0, 400);
+  const all = [];
+  for (let k = 0; k < list.length; k += 4) {
+    const got = await Promise.all(list.slice(k, k + 4).map(async u => {
+      const html = await get(u, 2), it = parseLdProduct(html, u, tags);
+      const pc = (String(html || '').match(/"priceCurrency"\s*:\s*"([A-Z]{3})"/) || [])[1];
+      return it && (!pc || pc === cur) ? it : null;   // عملة غير متوقعة: نتركه
+    }));
+    all.push(...got.filter(Boolean)); await sleep(300);
+  }
+  return { updated: new Date().toISOString(), cur, store: origin, brands: [], items: all.map(pack) };
+}
+async function autoStore(key, min, prevItems) {
+  const h = HOME[key]; if (!h) return null;
+  const [B0, tags, cur = 'OMR'] = h;
+  const h0 = new URL(B0).host, alt = h0.startsWith('www.') ? h0.slice(4) : 'www.' + h0;
+  let origin = null, home = '';
+  for (const host of [h0, alt]) {
+    const r = await page(`https://${host}/`);
+    if (!r) continue;
+    if (isBlocked(r)) return { blocked: true };     // حماية أو متجر مقفل: ما نحاول نتخطاها
+    if (r.status >= 400) continue;
+    origin = new URL(r.url).origin; home = r.text; break;
+  }
+  if (!origin) return null;
+  const allowed = new Set([h0, alt, new URL(origin).host]);
+  const oldWords = prevItems && prevItems.length >= 10 ? words(prevItems) : null;
+  const tries = [
+    ['Shopify', async () => { const j = await get(origin + '/products.json?limit=1', 2); return j && /"products"\s*:\s*\[/.test(j) ? shopifyStore(origin, key, tags, cur) : null; }],
+    ['WooCommerce', async () => { for (const v of ['v1/', '']) { const j = await get(`${origin}/wp-json/wc/store/${v}products?per_page=1`, 2); if (j && /^\s*\[/.test(j)) return wooStore(origin, tags, /^$/, cur); } return null; }],
+    ['Ecwid', async () => /public_[A-Za-z0-9]{20,}/.test(home) ? ecwidStore(origin, tags, cur) : null],
+    ['Odoo', async () => { const x = await get(origin + '/shop', 2); return x && /oe_product_cart|o_wsale_product/.test(x) ? odooPaged(origin, key, tags, 90) : null; }],
+    ['JSON-LD', async () => ldStore(origin, tags, cur, allowed)],
+  ];
+  for (const [via, fn] of tries) {
+    let d = null; try { d = await fn(); } catch (e) { d = null; }
+    if (!d || !Array.isArray(d.items)) continue;
+    d.items = d.items.filter(r => { try { return okUrl(r[3]) && allowed.has(new URL(r[3]).host); } catch (e) { return false; } });
+    if (d.items.length < min) { console.log(key, 'heal', via, 'too few', d.items.length); continue; }
+    if (oldWords) {
+      const nw = words(d.items); let same = 0; for (const w of nw) if (oldWords.has(w)) same++;
+      if (same / Math.max(1, nw.size) < 0.25) { console.log(key, 'heal', via, 'does not look like the same store', same, nw.size); continue; }
+    }
+    return { data: d, via: via + (origin !== new URL(B0).origin ? ' @ ' + new URL(origin).host : '') };
+  }
+  return null;
+}
+
+module.exports = { parseVListing, parseShopify, parseWoo, parseOdoo, parseLdProduct, parseKyte, autoStore, HOME };
 if (require.main === module) (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const index = {};
@@ -417,19 +526,34 @@ if (require.main === module) (async () => {
   const namesOf = items => [...new Set(items.flatMap(x => nrm(x[0] + ' ' + String(x[4]).split(' | ').filter(t => /محمص|roaster/i.test(t)).join(' '))
     .split(/[^a-z0-9\u0600-\u06ff]+/).map(w => w.replace(/^(ال|لل|بال|وال)(?=...)/, '')).filter(w => w.length >= 3 && !/^\d+$/.test(w) && !STOP.has(w))))].slice(0, 3000);
   const STATUS = {};
+  let healMs = 0;   // وقت المحاولات العامة كلها (حد أقصى 25 دقيقة بالتشغيل)
   const MIN = { bunalqassab: 8, spirithub: 10, rawasi: 5, yield: 5, sura: 5, fooh: 5, amouage: 10, oudbank: 10, omanluxury: 10, alhajis: 10, raydan: 10, ibraq: 10, almajed: 10, artal: 3, nawader: 10, alkhanjar: 10, openhagen: 10, woodestic: 10 };
   for (const [name, fn] of [['vperfumes', vperfumes], ['dermazone', dermazone], ['copper', copper], ['bunalqassab', bunalqassab], ['spirithub', spirithub], ['souqalbon', souqalbon], ['epanda', epanda], ['rawasi', rawasi], ['yield', yieldOm], ['sura', sura], ['fooh', fooh], ['mahaseel', mahaseel], ['muthalath', muthalath], ['barista', barista],
     ['amouage', amouage], ['swissarabian', swissarabian], ['asgharali', asgharali], ['omanluxury', omanluxury], ['alhajis', alhajis], ['oudbank', oudbank], ['boulevard', boulevard], ['oudworlds', oudworlds], ['raydan', raydan], ['ibraq', ibraq], ['almajed', almajed], ['artal', artal], ['nawader', nawader], ['alkhanjar', alkhanjar], ['openhagen', openhagen], ['woodestic', woodestic]]) {
     // ONLY=amouage,oudbank: نبني متاجر معيّنة بس (للتجربة)
     if (process.env.ONLY && !process.env.ONLY.split(',').includes(name)) continue;
     try {
-      const data = await fn();
-      data.items = data.items.filter(r => okUrl(r[3]));   // أمان: منتج رابطه مو https ما ينزل
+      const min = MIN[name] || 20;
+      let data, via = '';
+      try {
+        data = await fn();
+        data.items = data.items.filter(r => okUrl(r[3]));   // أمان: منتج رابطه مو https ما ينزل
+        if (data.items.length < min) throw new Error('too few items: ' + data.items.length);
+      } catch (e1) {
+        // قارِن يصلّح نفسه: نجرب الطرق العامة قبل ما نعتبره خربان
+        if (e1.gone || healMs > 25 * 60e3) throw e1;
+        let prev = null; try { prev = JSON.parse(fs.readFileSync(path.join(OUT, name + '.json'), 'utf8')).items; } catch (x) { /* ما فيه قائمة قديمة */ }
+        const t0 = Date.now();
+        const fix = await autoStore(name, min, prev).catch(() => null);
+        healMs += Date.now() - t0;
+        if (!fix || !fix.data) { if (fix && fix.blocked) e1.message += ' — الموقع حاجبنا (حماية أو مقفل)'; throw e1; }
+        data = fix.data; via = fix.via;
+        console.log(name, 'HEALED via', via, data.items.length, '(normal reader:', e1.message + ')');
+      }
       if (COFFEE.has(name)) data.names = namesOf(data.items);
-      if (data.items.length < (MIN[name] || 20)) throw new Error('too few items: ' + data.items.length);
       fs.writeFileSync(path.join(OUT, name + '.json'), JSON.stringify(data));
       console.log(name, 'items', data.items.length, 'size', fs.statSync(path.join(OUT, name + '.json')).size);
-      STATUS[name] = { ok: true, n: data.items.length };
+      STATUS[name] = { ok: true, n: data.items.length, ...(via ? { healed: via } : {}) };
     } catch (e) {
       // فشل اليوم: نخلي ملف أمس إذا عمره ٣ أيام أو أقل. أقدم من كذا (أو المتجر مقفل) نشيله، عشان ما نعرض أسعار قديمة وروابط خربانة
       const fp = path.join(OUT, name + '.json');

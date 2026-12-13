@@ -1,0 +1,70 @@
+name: كود خصم لمتجر
+description: أضف أو احذف كود خصم حصري لزوار قارِن — يطلع في الموقع بروحه خلال 10 دقايق
+title: "كود خصم"
+labels: ["كود"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        عبّي الخانات واضغط **Submit new issue**. قارِن يضيف الكود بروحه ويرد عليك هني.
+  - type: dropdown
+    id: store
+    attributes:
+      label: المتجر
+      options:
+        - "Copper Roastery (copper)"
+        - "بن القصاب (bunalqassab)"
+        - "Spirit Hub (spirithub)"
+        - "سوق البن (souqalbon)"
+        - "ePanda (epanda)"
+        - "رواسي (rawasi)"
+        - "Yield (yield)"
+        - "سورا (sura)"
+        - "فوح (fooh)"
+        - "محاصيل البن (mahaseel)"
+        - "مثلث (muthalath)"
+        - "Barista Oman (barista)"
+        - "أمواج (amouage)"
+        - "سويس أرابيان (swissarabian)"
+        - "أصغر علي (asgharali)"
+        - "عمان لكشري (omanluxury)"
+        - "الحاجي (alhajis)"
+        - "بنك العود (oudbank)"
+        - "بوليفارد (boulevard)"
+        - "عالم العود (oudworlds)"
+        - "ريدان (raydan)"
+        - "إبراق (ibraq)"
+        - "الماجد للعود (almajed)"
+        - "أرتال (artal)"
+        - "نوادر العود (nawader)"
+        - "الخنجر للعطور (alkhanjar)"
+    validations:
+      required: true
+  - type: dropdown
+    id: action
+    attributes:
+      label: وش تبي
+      options:
+        - "إضافة أو تعديل"
+        - "حذف"
+      default: 0
+    validations:
+      required: true
+  - type: input
+    id: code
+    attributes:
+      label: الكود
+      description: مثل QARIN10 (حروف إنجليزية وأرقام). في الحذف تقدر تخليه فاضي عشان تحذف كل أكواد المتجر.
+      placeholder: QARIN10
+  - type: input
+    id: discount
+    attributes:
+      label: الخصم
+      description: نسبة الخصم، مثل 10%
+      placeholder: 10%
+  - type: input
+    id: expiry
+    attributes:
+      label: ينتهي بتاريخ
+      description: اختياري. بهالشكل 2027-01-31 — بعده الكود يختفي بروحه.
+      placeholder: 2027-01-31

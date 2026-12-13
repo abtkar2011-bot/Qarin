@@ -1,0 +1,133 @@
+name: Qarin autopilot
+
+# قارِن يشتغل بروحه بدون أي أحد:
+#  - بعد الستوري اليومية: يرسلها كتعليق في Issue «📸 ستوري اليوم» (يوصلك إيميل من GitHub)
+#  - بعد كل تحديث: لو فشل، أو متجر خرب، أو متجر غيّر موقعه وقارِن صلّحه، يفتح Issue تنبيه ويسكّره لما يرجع
+#  - كل سبت: التقرير الأسبوعي في Issue «📊 التقرير الأسبوعي»
+#  - نموذج «كود خصم»: صاحب المستودع بس يقدر يضيف أو يحذف كود، وقارِن ينشره بروحه
+#  - مرتين بالشهر: يبقي الجداول شغالة (GitHub يوقفها لو المستودع ما فيه نشاط 60 يوم)
+on:
+  workflow_run:
+    workflows: ["Qarin daily story", "Build and publish Qarin"]
+    types: [completed]
+  schedule:
+    - cron: "23 4 * * 6"      # السبت 8:23 الصبح بتوقيت عمان: التقرير الأسبوعي
+    - cron: "41 5 1,15 * *"   # يوم 1 و15 من كل شهر: إبقاء الجداول شغالة
+  issues:
+    types: [opened, edited]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "story | build | weekly | keepalive"
+        required: true
+        default: weekly
+
+permissions: {}
+
+concurrency:
+  group: autopilot-${{ github.event_name == 'issues' && 'code' || 'notify' }}
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    # الستوري وتنبيهات التحديث: بس من تشغيلات المستودع نفسه على main (مو من نسخ الناس)
+    if: >-
+      (github.event_name == 'workflow_run'
+        && github.event.workflow_run.head_repository.full_name == github.repository
+        && github.event.workflow_run.head_branch == 'main'
+        && github.event.workflow_run.conclusion != 'cancelled'
+        && github.event.workflow_run.conclusion != 'skipped')
+      || (github.event_name == 'schedule' && github.event.schedule == '23 4 * * 6')
+      || (github.event_name == 'workflow_dispatch' && github.event.inputs.mode != 'keepalive')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Send
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MODE: >-
+            ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.mode
+              || github.event_name == 'schedule' && 'weekly'
+              || github.event.workflow_run.name == 'Qarin daily story' && 'story'
+              || 'build' }}
+          RUN_CONCLUSION: ${{ github.event.workflow_run.conclusion || 'success' }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          RUN_STARTED: ${{ github.event.workflow_run.run_started_at }}
+        run: node tools/autopilot/autopilot.js
+
+  code:
+    # كود خصم من النموذج: صاحب المستودع بس، وبعد التحقق من كل خانة
+    if: >-
+      github.event_name == 'issues'
+      && github.event.issue.state == 'open'
+      && github.event.issue.author_association == 'OWNER'
+      && (contains(github.event.issue.labels.*.name, 'كود') || startsWith(github.event.issue.title, 'كود خصم'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Check and update codes
+        id: c
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MODE: code
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: node tools/autopilot/autopilot.js
+      - name: Publish
+        if: steps.c.outputs.changed == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          N: ${{ github.event.issue.number }}
+        run: |
+          set -e
+          git config user.name "qarin-bot"; git config user.email "qarin-bot@users.noreply.github.com"
+          git add coupons_local.json
+          git commit -qm "كود خصم من الطلب #$N"
+          for i in 1 2 3; do
+            if git push -q origin HEAD:main; then break; fi
+            sleep 5; git pull -q --rebase origin main
+          done
+          git push -q --force origin HEAD:coffee-stores || true
+          # الدفع بتوكن التشغيل ما يشغّل التحديث بروحه، فنشغّله هني
+          gh workflow run feed.yml --ref main
+      - name: Reply
+        if: steps.c.outputs.changed == 'yes'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          MODE: code-done
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: node tools/autopilot/autopilot.js
+
+  keepalive:
+    if: >-
+      (github.event_name == 'schedule' && github.event.schedule == '41 5 1,15 * *')
+      || (github.event_name == 'workflow_dispatch' && github.event.inputs.mode == 'keepalive')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Keep schedules on
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for wf in feed.yml story.yml autopilot.yml; do
+            gh workflow enable "$wf" && echo "enabled $wf"
+          done
+          gh api "repos/$GH_REPO/actions/workflows" --jq '.workflows[] | "\(.path) \(.state)"'

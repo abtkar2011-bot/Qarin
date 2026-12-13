@@ -25,7 +25,7 @@ const stores = [...new Set([...FEEDS, ...Object.keys(idx)])].map(k => {
   const age = i && i.updated ? (now - Date.parse(i.updated)) / 864e5 : null;
   const status = !i ? 'off' : st && !st.ok ? 'warn' : age > 1.5 ? 'warn' : 'ok';
   return { k, name: NAME[k] || k, group: GROUP[k] || 'متاجر', n: i ? i.n : 0, updated: i ? i.updated : null, age: age == null ? null : +age.toFixed(2),
-    prints: pr ? pr.ok : 0, status, msg: st && !st.ok ? st.msg + (st.removed ? ' — انشال من الموقع' : st.age != null ? ` — نعرض قائمة عمرها ${st.age} يوم` : '') : (!i ? 'ما له قائمة (مقفل أو ما تحدّث من أكثر من 3 أيام)' : '') };
+    prints: pr ? pr.ok : 0, status, msg: st && st.ok && st.healed ? 'صلّح نفسه تلقائياً (' + st.healed + ') — يفضّل أحد يحدّث قارئه' : st && !st.ok ? st.msg + (st.removed ? ' — انشال من الموقع' : st.age != null ? ` — نعرض قائمة عمرها ${st.age} يوم` : '') : (!i ? 'ما له قائمة (مقفل أو ما تحدّث من أكثر من 3 أيام)' : '') };
 }).sort((a, b) => ({ off: 0, warn: 1, ok: 2 })[a.status] - ({ off: 0, warn: 1, ok: 2 })[b.status] || b.n - a.n);
 
 const c = coupons && Array.isArray(coupons.coupons) ? coupons.coupons : [];
@@ -47,7 +47,8 @@ fs.mkdirSync(OUT, { recursive: true });
   const clean = m => String(m || '').replace(/https?:\/\/\S+/g, '[رابط]').slice(0, 140);
   const day = { at: data.built, event: data.event, run: data.run, steps: data.steps, products: data.totals.products, storesOn: data.totals.storesOn,
     prints: data.totals.prints, coupons: data.coupons.n, pages: data.pages, deals: deals ? deals.items.length : 0,
-    warn: stores.filter(s => s.status === 'warn').map(s => s.k), off: stores.filter(s => s.status === 'off').map(s => s.k) };
+    warn: stores.filter(s => s.status === 'warn').map(s => s.k), off: stores.filter(s => s.status === 'off').map(s => s.k),
+    healed: run && run.stores ? Object.keys(run.stores).filter(k => run.stores[k].ok && run.stores[k].healed) : [] };
   const prev = readJ(process.env.HEALTH_PREV || '/tmp/hp/log.json', []);
   const log = (Array.isArray(prev) ? prev : []).concat([day]).filter(d => Date.parse(d.at) > now - 45 * 864e5).slice(-300);
   fs.writeFileSync(path.join(OUT, 'log.json'), JSON.stringify(log));
