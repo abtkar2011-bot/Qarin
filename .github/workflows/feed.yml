@@ -68,8 +68,15 @@ jobs:
           OUT_DIR: products
           HISTORY_DIR: history
         run: |
-          python build_feed.py
-          sha256sum build_feed.py | cut -c1-16 > products/.builder
+          # لو انقطع تنزيل ملف علي إكسبريس (صار 8 ديسمبر) نعيد المحاولة، ولو فشل كله نكمل بمنتجات أمس بدل ما يوقف النشر
+          ok=0
+          for i in 1 2 3; do
+            if python build_feed.py; then ok=1; break; fi
+            echo "::warning::AliExpress feed attempt $i failed, retrying in 90s"; sleep 90
+          done
+          if [ "$ok" = 1 ]; then sha256sum build_feed.py | cut -c1-16 > products/.builder
+          elif [ -f products/meta.json ]; then echo "::warning::AliExpress feed failed 3 times: publishing yesterday's products"
+          else exit 1; fi
 
       - name: Save price history
         if: steps.need.outputs.build == 'yes'
