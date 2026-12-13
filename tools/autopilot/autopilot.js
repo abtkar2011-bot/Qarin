@@ -41,7 +41,8 @@ async function ensureLabels() {
 async function issue(title, body, labels, open) {
   const found = (open || await openBotIssues()).find(i => i.title === title);
   if (found) return found;
-  const made = await api('POST', `/repos/${REPO}/issues`, { title, body, labels });
+  // نذكر صاحب المستودع عشان يشترك في الموضوع ويوصله إيميل مع كل تعليق جديد
+  const made = await api('POST', `/repos/${REPO}/issues`, { title, body: body + `\n\n@${REPO.split('/')[0]}`, labels });
   console.log('opened issue', made.number, title);
   return made;
 }
@@ -221,7 +222,7 @@ async function code() {
   let msg;
   if (del) {
     if (rest.length === list.length) { await comment(n, `ما لقيت كود ${c || ''} لـ ${st.name} عشان أحذفه.`); return false; }
-    msg = `🗑️ انحذف ${c ? 'الكود ' + c : 'كود'} ${st.name}. بيختفي من قارِن خلال 10 دقايق تقريباً.`;
+    msg = `🗑️ ${c ? `انحذف الكود ${c} من ${st.name}` : `انحذفت كل أكواد ${st.name}`}. بيختفي من قارِن خلال 10 دقايق تقريباً.`;
   } else {
     rest.push({ t: `خصم ${x} من ${st.name} لزوار قارِن`, c, u: st.home, s: st.name, pk: key, x, ...(e ? { e } : {}), a: today });
     msg = `✅ انضاف كود **${c}** (خصم ${x}) لـ ${st.name}${e ? ' — ينتهي ' + e : ''}.\n\nبيطلع في قارِن على منتجات ${st.name} وفي صفحة الكوبونات خلال 10 دقايق تقريباً: ${SITE}coupons.html`;
