@@ -526,7 +526,7 @@ if (require.main === module) (async () => {
   const namesOf = items => [...new Set(items.flatMap(x => nrm(x[0] + ' ' + String(x[4]).split(' | ').filter(t => /محمص|roaster/i.test(t)).join(' '))
     .split(/[^a-z0-9\u0600-\u06ff]+/).map(w => w.replace(/^(ال|لل|بال|وال)(?=...)/, '')).filter(w => w.length >= 3 && !/^\d+$/.test(w) && !STOP.has(w))))].slice(0, 3000);
   const STATUS = {};
-  let healMs = 0;   // وقت المحاولات العامة كلها (حد أقصى 25 دقيقة بالتشغيل)
+  let healMs = 0;   // وقت المحاولات العامة كلها (حد أقصى 12 دقيقة بالتشغيل)
   const MIN = { bunalqassab: 8, spirithub: 10, rawasi: 5, yield: 5, sura: 5, fooh: 5, amouage: 10, oudbank: 10, omanluxury: 10, alhajis: 10, raydan: 10, ibraq: 10, almajed: 10, artal: 3, nawader: 10, alkhanjar: 10, openhagen: 10, woodestic: 10 };
   for (const [name, fn] of [['vperfumes', vperfumes], ['dermazone', dermazone], ['copper', copper], ['bunalqassab', bunalqassab], ['spirithub', spirithub], ['souqalbon', souqalbon], ['epanda', epanda], ['rawasi', rawasi], ['yield', yieldOm], ['sura', sura], ['fooh', fooh], ['mahaseel', mahaseel], ['muthalath', muthalath], ['barista', barista],
     ['amouage', amouage], ['swissarabian', swissarabian], ['asgharali', asgharali], ['omanluxury', omanluxury], ['alhajis', alhajis], ['oudbank', oudbank], ['boulevard', boulevard], ['oudworlds', oudworlds], ['raydan', raydan], ['ibraq', ibraq], ['almajed', almajed], ['artal', artal], ['nawader', nawader], ['alkhanjar', alkhanjar], ['openhagen', openhagen], ['woodestic', woodestic]]) {
@@ -541,7 +541,7 @@ if (require.main === module) (async () => {
         if (data.items.length < min) throw new Error('too few items: ' + data.items.length);
       } catch (e1) {
         // قارِن يصلّح نفسه: نجرب الطرق العامة قبل ما نعتبره خربان
-        if (e1.gone || healMs > 25 * 60e3) throw e1;
+        if (e1.gone || healMs > 12 * 60e3) throw e1;
         let prev = null; try { prev = JSON.parse(fs.readFileSync(path.join(OUT, name + '.json'), 'utf8')).items; } catch (x) { /* ما فيه قائمة قديمة */ }
         const t0 = Date.now();
         const fix = await autoStore(name, min, prev).catch(() => null);
