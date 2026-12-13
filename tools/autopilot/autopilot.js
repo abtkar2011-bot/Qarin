@@ -186,7 +186,8 @@ function parseForm(body) {
   const f = {};
   for (const part of String(body || '').split(/^###\s+/m).slice(1)) {
     const nl = part.indexOf('\n');
-    const k = part.slice(0, nl).trim(), v = part.slice(nl + 1).trim();
+    // كل خانة سطر واحد: ناخذ أول سطر مو فاضي (وأي شي بعده مثل توقيع أو خط فاصل نتجاهله)
+    const k = part.slice(0, nl).trim(), v = (part.slice(nl + 1).split(/\r?\n/).map(x => x.trim()).find(Boolean) || '');
     f[k] = /^_No response_$/.test(v) ? '' : v;
   }
   return f;
