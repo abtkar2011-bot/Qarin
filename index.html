@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net blob:; worker-src 'self' blob:; connect-src 'self' https://qarin-ebay.abtkar2011.workers.dev https://api.mymemory.translated.net https://open.er-api.com https://cdn.jsdelivr.net data: blob:; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; media-src 'self' blob: mediastream:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net blob:; worker-src 'self' blob:; connect-src 'self' https://qarin-ebay.abtkar2011.workers.dev https://qarin-ai.abtkar2011.workers.dev https://api.mymemory.translated.net https://open.er-api.com https://cdn.jsdelivr.net data: blob:; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; media-src 'self' blob: mediastream:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="mitgo-verification" content="ad1a1e9a-a5c5-4615-ae72-e39fe8fcf711" />
@@ -415,6 +415,19 @@ td a { color: var(--accent-strong); font-weight: 700; text-decoration: none; whi
   display: flex; flex-direction: column; gap: 8px; align-items: flex-start; direction: rtl; }
 .dock button { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font: inherit; font-weight: 600; padding: 9px 15px; border-radius: 999px; background: var(--glass); color: var(--fg); border: 1px solid var(--line); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px); box-shadow: 0 4px 18px rgba(0, 0, 0, 0.08); }
 .dock button .num { min-width: 20px; padding: 0 6px; border-radius: 99px; background: var(--surface-2); font-size: .8rem; line-height: 20px; text-align: center; }
+.dock .ai-fab { background: var(--accent, #0071E3); color: #fff; border-color: transparent; }
+.ai-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.ai-chips button, .ai-sug { font: inherit; font-size: .88rem; cursor: pointer; border-radius: 999px; padding: 6px 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--fg); }
+.ai-sug { display: inline-flex; align-items: center; gap: 4px; margin: 4px 0 0 6px; background: var(--tint-1); color: var(--good); border-color: transparent; font-weight: 700; }
+.ai-log { display: flex; flex-direction: column; gap: 8px; max-height: 46vh; overflow: auto; margin: 6px 0 10px; }
+.ai-m { white-space: pre-wrap; line-height: 1.75; padding: 9px 12px; border-radius: 14px; max-width: 92%; font-size: .95rem; }
+.ai-m.u { align-self: flex-start; background: var(--accent, #0071E3); color: #fff; }
+.ai-m.a { align-self: flex-end; background: var(--surface-2); }
+.ai-m.e { align-self: center; color: var(--muted); font-size: .85rem; }
+.ai-form { display: flex; gap: 8px; }
+.ai-form input { flex: 1; min-width: 0; font: inherit; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
+.ai-form button { flex: none; font: inherit; font-weight: 700; padding: 10px 16px; border-radius: 12px; border: 0; background: var(--accent, #0071E3); color: #fff; cursor: pointer; }
+.ai-note { font-size: .78rem; margin: 8px 0 0; }
 .cmp-bar { position: fixed; z-index: 61; right: 50%; transform: translateX(50%); bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   display: none; gap: 10px; align-items: center; background: var(--fg); color: var(--bg); padding: 8px 10px 8px 16px; border-radius: 999px;
   box-shadow: var(--shadow-hover); direction: rtl; max-width: calc(100vw - 32px); }
@@ -515,7 +528,8 @@ body.inst-on { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
 .side-links { font-size: 0.74rem; line-height: 1.9; color: var(--muted); text-align: center; padding-top: 8px; border-top: 1px solid var(--line); }
 .side-links a { color: var(--muted); text-decoration: none; font-weight: 600; white-space: nowrap; }
 .side-links a:hover { color: var(--fg); text-decoration: underline; }
-.dock .rate-fab, .dock.only-rate { display: none; }
+.dock .rate-fab { display: none; }
+body:has(#instBar:not([hidden])) .dock { visibility: hidden; }
 @media (min-width: 921px) {
   .foot-links { display: none; }
   .pre-search .footer { display: none; }
@@ -767,7 +781,7 @@ body.perf-view .hero, body.perf-view .search-row, body.perf-view .src-line, body
   .search input { padding-inline: 10px; }
   .hero p { font-size: 0.98rem; }
   .dock .rate-fab { display: none; }
-  .dock.only-rate { display: none; }
+
   body:not(.pre-search) .hero p, body:not(.pre-search) .src-line, body:not(.pre-search) .tools-row { display: none; }
   .tools-row .tool-btn { padding: 13px 14px; }
   .prio-seg button { font-size: 0.78rem; padding: 7px 2px; }
@@ -946,6 +960,7 @@ body.perf-view .hero, body.perf-view .search-row, body.perf-view .src-line, body
 </div>
 
 <div class="dock">
+  <button type="button" class="ai-fab" id="aiFab">🤖 اسأل قارِن</button>
   <button type="button" class="fav-fab" id="cartFab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span>السلة</span> <span id="cartCount" class="num">0</span></button>
   <button type="button" class="fav-fab" id="favFab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z"/></svg><span>المفضلة</span> <span id="favCount" class="num">0</span></button>
   <button type="button" class="rate-fab" id="rateFab">قيّم قارِن</button>
@@ -953,6 +968,17 @@ body.perf-view .hero, body.perf-view .search-row, body.perf-view .src-line, body
 <div class="cmp-bar" id="cmpBar"><span id="cmpTxt"></span><button type="button" class="go" id="cmpGo">⚖️ قارن الآن</button><button type="button" class="clear" id="cmpClear">مسح</button></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<div class="modal" id="aiModal" role="dialog" aria-modal="true" aria-labelledby="aiTitle">
+  <div class="box">
+    <button type="button" class="x" data-close aria-label="إغلاق">✕</button>
+    <h3 id="aiTitle">🤖 مساعد قارِن</h3>
+    <p class="muted">قول لي وش تبي (مثلاً «هدية لأبوي تحت 20 ريال»)، وأقترح لك وش تدوّر عليه، وقارِن يجيب لك أرخص الأسعار.</p>
+    <div class="ai-chips" id="aiChips"></div>
+    <div class="ai-log" id="aiLog" aria-live="polite"></div>
+    <form class="ai-form" id="aiForm" autocomplete="off"><input id="aiIn" maxlength="400" placeholder="اكتب طلبك…" aria-label="اكتب طلبك للمساعد"><button type="submit" id="aiGo">إرسال</button></form>
+    <p class="muted ai-note">المساعد يقترح بس، والأسعار الحقيقية من قارِن. لا تكتب معلومات شخصية.</p>
+  </div>
+</div>
 <div class="modal" id="rateModal" role="dialog" aria-modal="true" aria-labelledby="rateTitle">
   <div class="box">
     <button type="button" class="x" data-close aria-label="إغلاق">✕</button>
@@ -4791,6 +4817,38 @@ body.perf-view .hero, body.perf-view .search-row, body.perf-view .src-line, body
     });
     if (store.get('qarin.rated', false)) $('rateFab').textContent = '✓ شكرًا لتقييمك';
     $('rateFab').addEventListener('click', () => { $('rateMsg').textContent = ''; openModal('rateModal'); });
+    // 🤖 مساعد قارِن للزوار: يقترح وش تدوّر عليه، والضغط على الاقتراح يبحث في قارِن (الأسعار الحقيقية من قارِن مو من المساعد)
+    (() => {
+      const AI_ASK = 'https://qarin-ai.abtkar2011.workers.dev/ask', M = [];
+      const line = (cls, text, sugs) => {
+        const d = document.createElement('div'); d.className = 'ai-m ' + cls; d.textContent = text;
+        for (const q of sugs || []) {
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'ai-sug'; b.textContent = '🔎 ' + q;
+          b.onclick = () => { $('aiModal').classList.remove('on'); if (state.perfMode) $('pfBack').click(); if (state.coffeeMode) $('cfBack').click(); $('q').value = q; search(q, false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+          d.appendChild(document.createElement('br')); d.appendChild(b);
+        }
+        $('aiLog').appendChild(d); $('aiLog').scrollTop = $('aiLog').scrollHeight;
+      };
+      async function ask(q) {
+        q = String(q || '').trim().slice(0, 400); if (!q) return;
+        M.push({ role: 'user', content: q }); line('u', q);
+        $('aiIn').value = ''; $('aiGo').disabled = true; $('aiGo').textContent = '…';
+        try {
+          const r = await fetch(AI_ASK, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ messages: M.slice(-6) }) });
+          const j = await r.json().catch(() => ({}));
+          if (r.ok && j.reply) {
+            M.push({ role: 'assistant', content: j.reply });
+            const sugs = [], keep = [];
+            for (const l of String(j.reply).split('\n')) { const m = l.match(/^\s*[-*•]?\s*SEARCH\s*[:：]\s*(.+?)\s*$/i); if (m) sugs.push(m[1].replace(/[<>"'`]/g, '').slice(0, 80)); else keep.push(l); }
+            line('a', keep.join('\n').trim() || 'هذي اقتراحاتي:', sugs.slice(0, 6));
+          } else { M.pop(); line('e', j.reply || 'المساعد ما رد. جرّب بعد شوي، أو ابحث مباشرة.'); }
+        } catch (e) { M.pop(); line('e', 'المساعد مو متاح الحين. تقدر تبحث مباشرة من خانة البحث.'); }
+        finally { $('aiGo').disabled = false; $('aiGo').textContent = 'إرسال'; }
+      }
+      for (const q of ['هدية لأبوي تحت 20 ريال', 'عطر رجالي للصيف', 'سماعة للرياضة', 'قهوة مختصة للمبتدئين']) { const b = document.createElement('button'); b.type = 'button'; b.textContent = q; b.onclick = () => ask(q); $('aiChips').appendChild(b); }
+      $('aiForm').addEventListener('submit', e => { e.preventDefault(); ask($('aiIn').value); });
+      $('aiFab').addEventListener('click', () => { openModal('aiModal'); setTimeout(() => $('aiIn').focus(), 50); });
+    })();
     document.querySelectorAll('.rate-link').forEach(a => a.addEventListener('click', e => { e.preventDefault(); $('rateMsg').textContent = ''; openModal('rateModal'); }));
     $('installHero').addEventListener('click', e => { e.preventDefault(); openInstall(); });
     if (isStandalone()) $('installHero').hidden = true;

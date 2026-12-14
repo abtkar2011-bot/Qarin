@@ -15,6 +15,26 @@ ACTION {"type":"code"}
 - القسم لازم يكون «عطور» أو «قهوة». لو ما تعرف رابط المتجر اسأله عنه، لا تخمّن رابط.
 - لو سأل عن شي برا قارِن جاوبه باختصار.`;
 
+// ===== مساعد التسوّق لزوار قارِن (عام) =====
+// يقترح وش يدوّر عليه الزائر، وقارِن هو اللي يجيب الأسعار الحقيقية. ما يذكر أسعار ولا متاجر من عنده.
+const SHOP = `إنت «مساعد قارِن»، مساعد تسوّق داخل موقع قارِن العماني اللي يقارن أسعار علي إكسبريس وإيباي وإتسي ومتاجر العطور والقهوة العمانية بالريال العماني.
+شغلك: تساعد الزائر يعرف وش يدوّر عليه. لو طلبه مو واضح اسأله سؤال واحد قصير (الميزانية، لمن، الاستخدام). وبعدها اقترح من 2 إلى 5 منتجات أو أفكار، مع سطر قصير ليش كل وحدة.
+قواعد:
+- رد بنفس لغة الزائر (الافتراضي عربي خليجي)، وخل ردك قصير وواضح بإملاء صحيح.
+- لا تذكر أسعار ولا متاجر ولا روابط من عندك، ولا تقول إن منتج متوفر. قارِن هو اللي يجيب الأسعار الحقيقية لما الزائر يضغط على الاقتراح.
+- كل اقتراح بحث اكتبه في سطر لحاله بهالشكل بالضبط: SEARCH: كلمات البحث
+  (كلمات قصيرة وواضحة، بالإنجليزي للأجهزة والماركات العالمية، وبالعربي للعطور والقهوة والأشياء المحلية).
+- ساعد بس في التسوّق والهدايا والمقارنة والمواصفات. أي طلب ثاني اعتذر بلطف وقول إنك مساعد تسوّق.
+- لا تكتب أي محتوى مسيء أو خطير أو للكبار، ولا تتظاهر إنك إنسان، ولا تطلب أي معلومة شخصية.`;
+const HITS = new Map();   // حد بسيط لكل زائر (في نفس السيرفر): 6 بالدقيقة و40 باليوم
+function allowed(ip) {
+  const now = Date.now(), h = HITS.get(ip) || { m: now, n: 0, d: now, dn: 0 };
+  if (now - h.m > 60e3) { h.m = now; h.n = 0; }
+  if (now - h.d > 864e5) { h.d = now; h.dn = 0; }
+  h.n++; h.dn++; HITS.set(ip, h);
+  if (HITS.size > 5000) HITS.clear();
+  return h.n <= 6 && h.dn <= 40;
+}
 const json = (o, status = 200, h = {}) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...h } });
 function same(a, b) { // مقارنة ثابتة الوقت
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
@@ -29,12 +49,43 @@ function textOf(r) {
   return '';
 }
 
+async function run(env, messages, maxTokens) {
+  let last = '';
+  for (const model of MODELS) {
+    try {
+      const r = await env.AI.run(model, { messages, max_tokens: maxTokens, temperature: 0.4 });
+      const reply = textOf(r).trim();
+      if (reply) return { reply, model };
+      last = 'empty';
+    } catch (e) {
+      last = String(e && e.message || e);
+      if (/3036|daily free allocation/i.test(last)) return { quota: true };
+    }
+  }
+  return { error: last };
+}
+async function ask(req, env, cors) {
+  if (req.headers.get('origin') !== ORIGIN) return json({ error: 'origin' }, 403, cors);
+  const ip = req.headers.get('cf-connecting-ip') || 'x';
+  if (!allowed(ip)) return json({ error: 'slow', reply: 'لحظة 🙏 سألت كثير ورا بعض. جرّب بعد دقيقة.' }, 429, cors);
+  let body; try { body = await req.json(); } catch (e) { return json({ error: 'bad json' }, 400, cors); }
+  const msgs = (Array.isArray(body.messages) ? body.messages : []).slice(-6)
+    .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+    .map(m => ({ role: m.role, content: m.content.slice(0, m.role === 'user' ? 400 : 1200) }));
+  if (!msgs.length || msgs[msgs.length - 1].role !== 'user') return json({ error: 'no message' }, 400, cors);
+  const r = await run(env, [{ role: 'system', content: SHOP }, ...msgs], 450);
+  if (r.quota) return json({ error: 'quota', reply: 'المساعد مشغول اليوم 🙏 تقدر تبحث مباشرة من خانة البحث، ويرجع بكرة.' }, 429, cors);
+  if (!r.reply) return json({ error: 'ai' }, 502, cors);
+  return json({ reply: r.reply }, 200, cors);
+}
+
 export default {
   async fetch(req, env) {
     const cors = { 'access-control-allow-origin': ORIGIN, 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400', vary: 'origin' };
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     if (req.method === 'GET' && url.pathname === '/') return json({ ok: true, name: 'qarin-ai', ready: !!(env.AI && env.ADMIN_KEY) }, 200, cors);
+    if (req.method === 'POST' && url.pathname === '/ask') return ask(req, env, cors);
     if (req.method !== 'POST' || url.pathname !== '/chat') return json({ error: 'not found' }, 404, cors);
     if (req.headers.get('origin') !== ORIGIN && req.headers.get('x-qarin-test') !== '1') return json({ error: 'origin' }, 403, cors);
     let body; try { body = await req.json(); } catch (e) { return json({ error: 'bad json' }, 400, cors); }
