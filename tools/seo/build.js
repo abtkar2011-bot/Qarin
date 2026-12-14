@@ -17,6 +17,8 @@ const NAME = {}, GROUP = {}, AFF = {};
 for (const m of html.matchAll(/^\s*([a-z0-9]+):\s*\{\s*name:\s*'([^']+)'/gm)) NAME[m[1]] = m[2];
 for (const m of html.matchAll(/^\s*([a-z0-9]+): Object\.assign\(\{ file: 'data\/p\/[a-z0-9]+\.json'[^}]*\}, (PERF|COFFEE)_FEED[,)]/gm)) GROUP[m[1]] = m[2] === 'PERF' ? 'perfume' : 'coffee';
 for (const m of html.matchAll(/^\s*([a-z0-9]+):[^\n]*?file: 'data\/p\/[a-z0-9]+\.json'[^\n]*?aff: '(https:\/\/[^']+)'/gm)) AFF[m[1]] = m[2];
+// متاجر انضافت من صفحة الأدمن: اسمها وقسمها من index.json
+try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(path.join(PARTNERS, 'index.json'), 'utf8')))) if (v && v.meta) { NAME[k] = NAME[k] || String(v.meta.name || k); GROUP[k] = GROUP[k] || (v.meta.section === 'coffee' ? 'coffee' : 'perfume'); } } catch (e) { /* */ }
 const USD_OMR = 1 / 2.6008, RATE = { OMR: 1, USD: USD_OMR, AED: USD_OMR / 3.6725, SAR: USD_OMR / 3.75 };
 
 const today = new Date(Date.now() + 4 * 3600e3);              // توقيت عُمان

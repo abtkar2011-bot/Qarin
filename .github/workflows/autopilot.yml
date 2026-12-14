@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "story | build | weekly | keepalive"
+        description: "story | build | weekly | daily | keepalive"
         required: true
         default: weekly
 
@@ -69,9 +69,10 @@ jobs:
       github.event_name == 'issues'
       && github.event.issue.state == 'open'
       && github.event.issue.author_association == 'OWNER'
-      && (contains(github.event.issue.labels.*.name, 'كود') || startsWith(github.event.issue.title, 'كود خصم'))
+      && (contains(github.event.issue.labels.*.name, 'كود') || startsWith(github.event.issue.title, 'كود خصم')
+          || contains(github.event.issue.labels.*.name, 'متجر') || startsWith(github.event.issue.title, 'متجر'))
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
     permissions:
       contents: write
       issues: write
@@ -84,7 +85,7 @@ jobs:
         id: c
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          MODE: code
+          MODE: ${{ (contains(github.event.issue.labels.*.name, 'متجر') || startsWith(github.event.issue.title, 'متجر')) && 'store' || 'code' }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           ISSUE_BODY: ${{ github.event.issue.body }}
         run: node tools/autopilot/autopilot.js
@@ -93,18 +94,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           N: ${{ github.event.issue.number }}
+          ONLY: ${{ steps.c.outputs.only }}
         run: |
           set -e
           git config user.name "qarin-bot"; git config user.email "qarin-bot@users.noreply.github.com"
-          git add coupons_local.json
-          git commit -qm "كود خصم من الطلب #$N"
+          git add coupons_local.json stores_local.json
+          git commit -qm "تحديث من الأدمن (الطلب #$N)"
           for i in 1 2 3; do
             if git push -q origin HEAD:main; then break; fi
             sleep 5; git pull -q --rebase origin main
           done
           git push -q --force origin HEAD:coffee-stores || true
           # الدفع بتوكن التشغيل ما يشغّل التحديث بروحه، فنشغّله هني
-          gh workflow run feed.yml --ref main -f quick=yes
+          if [[ "$ONLY" =~ ^[a-z0-9]+$ ]]; then gh workflow run feed.yml --ref main -f quick=yes -f only="$ONLY"
+          else gh workflow run feed.yml --ref main -f quick=yes; fi
       - name: Reply
         if: steps.c.outputs.changed == 'yes'
         env:

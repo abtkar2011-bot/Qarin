@@ -1,0 +1,33 @@
+name: إضافة متجر
+description: أضف متجر جديد لقارِن — قارِن يجرّب يقرأ منتجاته ويرد عليك هني
+title: "متجر جديد"
+labels: ["متجر"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        حط رابط المتجر واسمه واضغط **Submit new issue**. قارِن يجرّب يقرأ المنتجات (Shopify وWooCommerce وOdoo وEcwid وغيرها)، ولو زبط يضيفه بروحه.
+  - type: input
+    id: url
+    attributes:
+      label: رابط المتجر
+      placeholder: https://example.com
+    validations:
+      required: true
+  - type: input
+    id: name
+    attributes:
+      label: اسم المتجر بالعربي
+      placeholder: مثل عطور الريم
+    validations:
+      required: true
+  - type: dropdown
+    id: section
+    attributes:
+      label: القسم
+      options:
+        - "عطور"
+        - "قهوة"
+      default: 0
+    validations:
+      required: true

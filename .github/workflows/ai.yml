@@ -1,0 +1,58 @@
+name: Qarin AI
+
+# ينشر «مساعد قارِن» على Cloudflare (مجاني) ويربطه بكلمة سر الأدمن.
+# ما يسوي شي لين يكون السر CLOUDFLARE_API_TOKEN موجود. وكل أسبوع يعيد الربط (لو تغيّرت كلمة سر الأدمن).
+on:
+  push:
+    branches: [main]
+    paths: ["tools/ai/**", ".github/workflows/ai.yml"]
+  schedule:
+    - cron: "29 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qarin-ai
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Deploy worker and link the admin password
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ADMIN_PASS: ${{ secrets.ADMIN_PASS }}
+        working-directory: tools/ai
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then echo "::notice::CLOUDFLARE_API_TOKEN not set: the AI stays off"; exit 0; fi
+          if [ -z "${ADMIN_PASS:-}" ]; then echo "::notice::ADMIN_PASS not set: the AI stays off"; exit 0; fi
+          acc=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts?per_page=5" | jq -r '.result[0].id // empty')
+          if [ -z "$acc" ]; then echo "::error::The Cloudflare token can't see the account (Account resources)"; exit 1; fi
+          export CLOUDFLARE_ACCOUNT_ID="$acc"
+          npx -y wrangler@4 deploy
+          # المفتاح = SHA-256 لـ «qarin-ai:» + كلمة سر الأدمن (صفحة الأدمن تحسبه بنفسها، وكلمة السر ما تطلع من GitHub)
+          key=$(node -e 'process.stdout.write(require("crypto").createHash("sha256").update("qarin-ai:" + process.env.ADMIN_PASS).digest("hex"))')
+          echo "::add-mask::$key"
+          printf '%s' "$key" | npx -y wrangler@4 secret put ADMIN_KEY
+          sub=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$acc/workers/subdomain" | jq -r '.result.subdomain // empty')
+          echo "worker: https://qarin-ai.$sub.workers.dev"
+          sleep 8
+          # تجربة: سؤال بسيط للتأكد إن المساعد يرد
+          for i in 1 2 3; do
+            out=$(curl -sS -X POST "https://qarin-ai.$sub.workers.dev/chat" -H 'content-type: application/json' -H 'x-qarin-test: 1' \
+              --data "$(jq -nc --arg k "$key" '{key:$k, ctx:"المنتجات: 7593", messages:[{role:"user",content:"كم عدد المنتجات في قارن؟ جاوب بجملة وحدة"}]}')" || true)
+            echo "$out" | jq -r '"model: \(.model // "-")  reply: \(.reply // .error // "-")"' || echo "$out"
+            if echo "$out" | jq -e '.reply' >/dev/null 2>&1; then break; fi
+            sleep 10
+          done

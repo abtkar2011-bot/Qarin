@@ -56,7 +56,7 @@ const rial = n => (Math.round(Number(n) * 1000) / 1000).toFixed(3) + ' ر.ع.';
 // ===== الستوري اليومية =====
 async function story() {
   const ok = process.env.RUN_CONCLUSION === 'success';
-  const it = await issue('📸 ستوري اليوم', 'كل يوم الساعة 8 بالليل تقريباً تنزل هني ستوري جديدة لانستقرام من بحث حقيقي في قارِن.\n\nنزّل الصورة من التعليق وانشرها في الستوري.', ['تقرير']);
+  const it = await issue('📸 ستوري اليوم', 'كل يوم تنزل هني ستوري جديدة لانستقرام من بحث حقيقي في قارِن.\n\nنزّل الصورة من التعليق وانشرها في الستوري.', ['تقرير']);
   if (!ok) {
     await comment(it.number, `### ⚠️ ستوري ${omanDate()} ما انعملت\nبكرة تنعمل من جديد بروحها.\n\nالتفاصيل: ${process.env.RUN_URL || ''}`);
     return;
@@ -80,7 +80,7 @@ async function build() {
   const FAIL = '⚠️ تحديث قارِن ما كمل';
   const failIssue = open.find(i => i.title === FAIL);
   if (!ok) {
-    const body = `التحديث اللي بدأ ${omanDate(new Date(process.env.RUN_STARTED || Date.now()))} ما كمل.\n\nالموقع شغال عادي بآخر نسخة نجحت، والتحديث الجاي يحاول من جديد بروحه (كل يوم الساعة 6 الصبح بتوقيت عمان).\n\nالتفاصيل: ${process.env.RUN_URL || ''}`;
+    const body = `التحديث اللي بدأ ${omanDate(new Date(process.env.RUN_STARTED || Date.now()))} ما كمل.\n\nالموقع شغال عادي بآخر نسخة نجحت، والتحديث الجاي يحاول من جديد بروحه (مرة كل يوم).\n\nالتفاصيل: ${process.env.RUN_URL || ''}`;
     if (failIssue) await comment(failIssue.number, 'ما كمل مرة ثانية.\n\n' + body);
     else await issue(FAIL, body + '\n\nلو تكرر 3 أيام ورا بعض، يحتاج أحد يشوف التفاصيل.', ['مشكلة'], open);
     return;
@@ -134,6 +134,36 @@ async function build() {
     const it = open.find(i => i.title === tHeal(k));
     if (it) await closeIssue(it.number);
   }
+  if (h.event === 'schedule') await daily(h, prev);
+}
+
+// ===== التقرير اليومي (بعد التحديث اليومي) =====
+const STATS = 'https://qarin-ebay.abtkar2011.workers.dev/stats';
+async function daily(h, prev) {
+  let st = null;
+  try { st = await (await fetch(STATS, { signal: AbortSignal.timeout(20000) })).json(); } catch (e) { console.log('stats', e.message); }
+  const days = (st && st.perDay) || [];
+  const today = days[days.length - 1], yest = days[days.length - 2];
+  const d = h.products - ((prev && prev.products) || h.products);
+  const probs = (h.stores || []).filter(x => x.status !== 'ok' && x.status !== 'removed');
+  const healed = (h.stores || []).filter(x => (h.healed || []).includes(x.k));
+  const L = [
+    `### 📅 ${omanDate()}`,
+    '',
+    `- **المنتجات:** ${num(h.products)} (${d >= 0 ? '+' : ''}${num(d)} عن آخر تحديث)`,
+    `- **المتاجر الشغالة:** ${h.storesOn} من ${(h.stores || []).filter(x => x.status !== 'removed').length}`,
+    `- **الكوبونات:** ${num(h.coupons)} — **العروض:** ${num(h.deals)}`,
+    st ? `- **الزوار:** أمس ${num(yest && yest.u)} — اليوم لين الحين ${num(today && today.u)} — الكل ${num(st.visitors)}` : '- **الزوار:** ما قدرت أقرأ الإحصائيات اليوم',
+    st ? `- **عمليات البحث من البداية:** ${num(st.searches)}${st.ratings ? ` — **التقييم:** ${st.avgStars} من 5 (${num(st.ratings)})` : ''}` : null,
+    '',
+    probs.length ? '**متاجر فيها مشكلة:**' : '✅ كل المتاجر شغالة',
+    ...probs.map(x => `- ${x.status === 'off' ? '⛔' : '⚠️'} ${x.name}: ${x.msg || ''}`),
+    healed.length ? '\n**صلّحت نفسها:** ' + healed.map(x => x.name).join('، ') : null,
+    '',
+    `التفاصيل وكلمات البحث: ${SITE}admin/`,
+  ].filter(x => x !== null);
+  const it = await issue('📊 التقرير اليومي', 'كل يوم بعد تحديث قارِن ينزل هني تقرير اليوم.', ['تقرير']);
+  await comment(it.number, L.join('\n'));
 }
 
 // ===== التقرير الأسبوعي =====
@@ -152,14 +182,14 @@ async function weekly() {
   };
   const fr = await runs('feed.yml').catch(() => null), sr = await runs('story.yml').catch(() => null);
   const diff = h.products - (first.products || h.products);
-  const probs = (h.stores || []).filter(s => s.status !== 'ok');
+  const probs = (h.stores || []).filter(s => s.status !== 'ok' && s.status !== 'removed');
   const healedWeek = [...new Set(week.flatMap(d => d.healed || []))];
   const name = k => ((h.stores || []).find(s => s.k === k) || {}).name || k;
   const L = [
     `## 📊 تقرير قارِن — أسبوع ${omanDate(new Date(since))} إلى ${omanDate()}`,
     '',
     `- **المنتجات:** ${num(h.products)} (${diff >= 0 ? '+' : ''}${num(diff)} عن بداية الأسبوع)`,
-    `- **المتاجر الشغالة:** ${h.storesOn} من ${(h.stores || []).length}`,
+    `- **المتاجر الشغالة:** ${h.storesOn} من ${(h.stores || []).filter(x => x.status !== 'removed').length}`,
     `- **الكوبونات:** ${num(h.coupons)} — **صفحات المقارنة:** ${num(h.pages)} — **العروض:** ${num(h.deals)}`,
     `- **بصمات الصور (البحث بالصورة):** ${num(h.prints)}`,
     fr ? `- **التحديث اليومي:** نجح ${fr.ok} من ${fr.all}` : null,
@@ -173,7 +203,7 @@ async function weekly() {
     `الزوار وكلمات البحث والكليكات: في صفحة الأدمن ${SITE}admin/`,
     'أرباح الأفلييت (Admitad وعلي إكسبرس): من لوحة كل شركة، ما تنقرأ من هني.',
   ].filter(x => x !== null);
-  const it = await issue('📊 التقرير الأسبوعي', 'كل سبت الصبح ينزل هني تقرير الأسبوع.', ['تقرير']);
+  const it = await issue('📊 التقرير الأسبوعي', 'كل سبت ينزل هني تقرير الأسبوع.', ['تقرير']);
   await comment(it.number, L.join('\n'));
 }
 
@@ -238,6 +268,92 @@ async function code() {
   console.log('coupons now', rest.length);
   return true;
 }
+// ===== إضافة / حذف / إرجاع متجر من نموذج =====
+const LOCAL_FILE = path.join(ROOT, 'stores_local.json');
+const readLocal = () => { try { const d = JSON.parse(fs.readFileSync(LOCAL_FILE, 'utf8')); return { added: d.added || {}, off: d.off || [] }; } catch (e) { return { added: {}, off: [] }; } };
+const writeLocal = d => fs.writeFileSync(LOCAL_FILE, JSON.stringify({ added: d.added, off: [...new Set(d.off)] }, null, 1) + '\n');
+const bareHost = u => { try { return new URL(u).host.replace(/^www\./, '').toLowerCase(); } catch (e) { return ''; } };
+function allStores() {
+  // كل المتاجر: من الموقع نفسه + اللي انضافت من الأدمن
+  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const out = {};
+  for (const m of html.matchAll(/^\s*([a-z0-9]+):\s*\{\s*name:\s*'([^']+)'/gm)) out[m[1]] = out[m[1]] || { name: m[2], home: '' };
+  const { HOME } = require('../partners/build.js');
+  for (const [k, [b]] of Object.entries(HOME)) out[k] = Object.assign(out[k] || { name: k }, { home: b });
+  for (const [k, v] of Object.entries(readLocal().added)) out[k] = { name: v.name, home: v.home, added: true };
+  return out;
+}
+function findStore(txt) {
+  const all = allStores(), t = String(txt || '').trim(), low = t.toLowerCase(), h = bareHost(/^https?:/i.test(t) ? t : 'https://' + t);
+  const norm = x => String(x).replace(/[ً-ْـ]/g, '').replace(/[إأآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/^ال/, '').trim();
+  for (const [k, v] of Object.entries(all)) {
+    if (k === low || norm(v.name) === norm(t) || v.name.toLowerCase() === low || (h && v.home && bareHost(v.home) === h)) return [k, v];
+  }
+  return null;
+}
+async function detectCur(origin) {
+  try {
+    const r = await fetch(origin + '/', { headers: { 'user-agent': 'Mozilla/5.0 (compatible; QarinBot/1.0)' }, signal: AbortSignal.timeout(20000) });
+    const t = (await r.text()).slice(0, 400000);
+    const m = t.match(/Shopify\.currency\s*=\s*\{"active":"([A-Z]{3})"/) || t.match(/"currency_code"\s*:\s*"([A-Z]{3})"/) || t.match(/property="og:price:currency"\s+content="([A-Z]{3})"/) || t.match(/"priceCurrency"\s*:\s*"([A-Z]{3})"/);
+    return m ? m[1] : 'OMR';
+  } catch (e) { return 'OMR'; }
+}
+async function store() {
+  const n = Number(process.env.ISSUE_NUMBER);
+  const f = parseForm(process.env.ISSUE_BODY);
+  const L = readLocal();
+  const say = async (m, close) => { await comment(n, m); if (close) await closeIssue(n, 'not_planned'); return false; };
+  if (f['رابط المتجر'] !== undefined) {
+    // ➕ إضافة
+    let u; try { u = new URL(/^https?:/i.test(f['رابط المتجر']) ? f['رابط المتجر'] : 'https://' + f['رابط المتجر']); } catch (e) { u = null; }
+    if (!u || u.protocol !== 'https:' || !/\./.test(u.host)) return say('❌ الرابط مو صحيح. لازم يبدأ بـ https:// (عدّل الطلب وبيتجرب من جديد).');
+    const name = String(f['اسم المتجر بالعربي'] || '').replace(/[<>&"'`\\]/g, '').trim().slice(0, 40);
+    if (name.length < 2) return say('❌ اكتب اسم المتجر.');
+    const section = /قهو/.test(f['القسم'] || '') ? 'coffee' : 'perfume';
+    const have = findStore(u.origin) || findStore(name);
+    if (have) {
+      if (L.off.includes(have[0])) return say(`المتجر «${have[1].name}» موجود بس محذوف. استخدم نموذج «حذف أو إرجاع متجر» واختار «إرجاع».`, true);
+      return say(`المتجر «${have[1].name}» موجود في قارِن من قبل ✅`, true);
+    }
+    const all = allStores();
+    let key = bareHost(u.origin).split('.')[0].replace(/[^a-z0-9]/g, '').slice(0, 20) || 'store';
+    if (/^\d/.test(key)) key = 's' + key;
+    for (let i = 2; all[key]; i++) key = key.replace(/\d+$/, '') + i;
+    const cur = await detectCur(u.origin);
+    if (!['OMR', 'USD', 'AED', 'SAR'].includes(cur)) return say(`❌ أسعار المتجر بعملة ${cur}، وقارِن يدعم بس الريال العماني والدولار والدرهم والريال السعودي.`, true);
+    const b = require('../partners/build.js');
+    const tags = name + ' | ' + bareHost(u.origin).split('.')[0];
+    b.HOME[key] = [u.origin, tags, cur];
+    let r = null; try { r = await b.autoStore(key, 5, null); } catch (e) { r = null; }
+    if (!r || !r.data) return say(r && r.blocked
+      ? `❌ ما قدرت أضيف «${name}»: موقعه حاط حماية تمنع قراءة الأسعار، وقارِن ما يتخطاها. الحل إنك تطلب منهم يسمحون لقارِن.`
+      : `❌ ما قدرت أقرأ منتجات «${name}» (جربت Shopify وWooCommerce وOdoo وEcwid وبيانات المنتجات). ممكن الموقع مبني بطريقة ما نعرفها، ويحتاج أحد يكتب له قارئ خاص.`, true);
+    L.added[key] = { name, home: new URL(r.data.store || u.origin).origin, section, cur, tags, via: r.via, at: new Date().toISOString().slice(0, 10) };
+    writeLocal(L);
+    const ex = r.data.items.slice(0, 3).map(x => `- ${String(x[0]).slice(0, 70)} — ${x[1]} ${cur}`).join('\n');
+    fs.writeFileSync('/tmp/code_msg.txt', `✅ انضاف «${name}» لقسم ${section === 'coffee' ? 'القهوة' : 'العطور'}: لقيت ${r.data.items.length} منتج (${r.via}).\n\nأمثلة:\n${ex}\n\nبيطلع في قارِن خلال ربع ساعة تقريباً، ويتحدّث كل يوم مع باقي المتاجر.`);
+    fs.writeFileSync('/tmp/only.txt', key);
+    return true;
+  }
+  // 🗑️ حذف أو ↩️ إرجاع
+  const hit = findStore(f['المتجر']);
+  if (!hit) return say(`❌ ما لقيت متجر اسمه «${String(f['المتجر'] || '').slice(0, 40)}». اكتب اسمه مثل ما يطلع في قارِن، أو رابط موقعه.`);
+  const [key, v] = hit;
+  const { HOME } = require('../partners/build.js');
+  if (!HOME[key] && !L.added[key] && !['vperfumes', 'dermazone'].includes(key)) return say(`«${v.name}» مو من متاجر قارِن الشريكة، فما ينشال من هني.`, true);
+  if (/رجا|رجع|ارجاع|إرجاع/.test(f['وش تبي'] || '')) {
+    if (!L.off.includes(key)) return say(`«${v.name}» موجود وشغال، ما يحتاج إرجاع ✅`, true);
+    L.off = L.off.filter(x => x !== key); writeLocal(L);
+    fs.writeFileSync('/tmp/code_msg.txt', `↩️ رجع «${v.name}». بيطلع في قارِن خلال ربع ساعة تقريباً.`);
+    fs.writeFileSync('/tmp/only.txt', key);
+    return true;
+  }
+  if (L.off.includes(key)) return say(`«${v.name}» محذوف من قبل.`, true);
+  L.off.push(key); writeLocal(L);
+  fs.writeFileSync('/tmp/code_msg.txt', `🗑️ انشال «${v.name}» من قارِن. بيختفي خلال 10 دقايق تقريباً.\n\nتقدر ترجّعه أي وقت من نموذج «حذف أو إرجاع متجر».`);
+  return true;
+}
 async function codeDone() {
   const n = Number(process.env.ISSUE_NUMBER);
   await comment(n, fs.readFileSync('/tmp/code_msg.txt', 'utf8'));
@@ -246,11 +362,18 @@ async function codeDone() {
 
 if (require.main === module) (async () => {
   if (!TOKEN) throw new Error('GITHUB_TOKEN missing');
-  if (MODE !== 'code' && MODE !== 'code-done') await ensureLabels();
-  const fn = { story, build, weekly, code, 'code-done': codeDone }[MODE];
+  if (!['code', 'code-done', 'store'].includes(MODE)) await ensureLabels();
+  const fn = { story, build, weekly, code, store, 'code-done': codeDone, daily: async () => {
+    const h = await rawFile('health.json', 'health-out'), log = await rawFile('log.json', 'health-out') || [];
+    const real = d => d && (d.fresh != null ? d.fresh : d.event !== 'push');
+    await daily(h, log.slice(0, -1).reverse().find(real));
+  } }[MODE];
   if (!fn) throw new Error('unknown MODE ' + MODE);
   const r = await fn();
-  if (MODE === 'code') fs.writeFileSync(process.env.GITHUB_OUTPUT || '/tmp/gh_out', `changed=${r ? 'yes' : 'no'}\n`, { flag: 'a' });
+  if (MODE === 'code' || MODE === 'store') {
+    let only = ''; try { only = fs.readFileSync('/tmp/only.txt', 'utf8').trim(); } catch (e) { /* */ }
+    fs.writeFileSync(process.env.GITHUB_OUTPUT || '/tmp/gh_out', `changed=${r ? 'yes' : 'no'}\nonly=${/^[a-z0-9]+$/.test(only) ? only : ''}\n`, { flag: 'a' });
+  }
 })().catch(e => { console.error(e); process.exit(1); });
 
-module.exports = { parseForm, storesFromSite, toLatin };
+module.exports = { parseForm, storesFromSite, toLatin, findStore, allStores };

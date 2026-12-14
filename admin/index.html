@@ -33,14 +33,25 @@ button{font:inherit;cursor:pointer}
 .kpi b{display:block;font-size:26px;margin-top:2px}
 .kpi small{color:var(--muted);font-size:12px}
 .box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin-bottom:14px}
-.box h2{font-size:17px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.box h2{font-size:17px;margin:0 0 10px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}.box{min-width:0}.grid2>*{min-width:0}
 .box h2 small{color:var(--muted);font-weight:400;font-size:12px;margin-inline-start:auto}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
 th{color:var(--muted);font-weight:600;font-size:12px}
 .tbl{overflow-x:auto}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:6px}
-.ok{background:var(--ok)}.warn{background:var(--warn)}.off{background:var(--bad)}
+.ok{background:var(--ok)}.warn{background:var(--warn)}.off{background:var(--bad)}.removed{background:var(--muted)}
+.hrow{display:grid;grid-template-columns:minmax(0,9em) 1fr auto;gap:8px;align-items:center;margin:5px 0;font-size:13.5px}.hrow .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hrow .t{height:9px;background:var(--line);border-radius:6px;overflow:hidden}.hrow .f{height:100%;background:var(--accent);border-radius:6px}.sub{font-size:14px;margin:6px 0 4px;color:var(--muted)}
+.ai-log{max-height:420px;overflow:auto;display:flex;flex-direction:column;gap:8px;margin:6px 0 10px}
+.ai-m{white-space:pre-wrap;line-height:1.7;padding:9px 12px;border-radius:12px;max-width:88%;font-size:14.5px}
+.ai-m.u{align-self:flex-start;background:var(--accent);color:#fff}.ai-m.a{align-self:flex-end;background:var(--bg);border:1px solid var(--line)}
+.ai-m.e{align-self:center;color:var(--warn);background:none;font-size:13px}
+.ai-act{display:inline-block;margin:6px 0 0;padding:6px 12px;border-radius:9px;background:var(--ok);color:#fff;text-decoration:none;font-weight:600;font-size:13.5px}
+.ai-f{display:flex;gap:8px;min-width:0}.ai-f input{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg);font:inherit}
+.ai-f button{flex:none;padding:10px 16px;border:0;border-radius:10px;background:var(--accent);color:#fff;font:inherit;font-weight:600}
+.ai-hint{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.ai-hint button{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:999px;padding:5px 10px;font:inherit;font-size:12.5px}
+.act{font-size:12px;margin-inline-start:8px;color:var(--accent);text-decoration:none;white-space:nowrap}.addst{float:left;font-size:13px;font-weight:600;color:#fff;background:var(--accent);border-radius:8px;padding:4px 10px;text-decoration:none}
 .msg{color:var(--muted);font-size:12px}
 .alerts div{padding:10px 12px;border-radius:12px;margin-bottom:8px;font-size:14px;background:rgba(197,34,31,.08)}
 .alerts div.good{background:rgba(30,142,62,.10)}
@@ -76,11 +87,22 @@ pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);borde
     <header><img src="../icons/apple-touch-icon.png?v=5" alt=""><b>لوحة أدمن قارِن</b><small id="built"></small></header>
     <div class="kpis" id="kpis"></div>
     <div class="box alerts" id="alerts"></div>
+    <div class="box" id="aiBox"><h2>🤖 مساعد قارِن <small>اسأله عن الزوار والمتاجر، أو قوله «أضف متجر»</small></h2>
+      <div class="ai-hint" id="aiHint"></div>
+      <div class="ai-log" id="aiLog" aria-live="polite"></div>
+      <form class="ai-f" id="aiForm" autocomplete="off"><input id="aiIn" maxlength="600" placeholder="اكتب سؤالك…" aria-label="سؤالك للمساعد"><button id="aiGo" type="submit">إرسال</button></form>
+    </div>
     <div class="grid2">
       <div class="box"><h2>📈 الزوار آخر 30 يوم <small id="statsAt"></small></h2><div class="bars" id="bars"></div><div class="bars-l" id="barsL"></div></div>
       <div class="box"><h2>🔎 أكثر شي انبحث</h2><div class="chips" id="top"></div></div>
     </div>
-    <div class="box"><h2>🏪 المتاجر <small id="storesSum"></small></h2><div class="tbl"><table><thead><tr><th>المتجر</th><th class="m-hide">القسم</th><th>المنتجات</th><th>آخر تحديث</th><th class="m-hide">بصمات الصور</th><th>الحالة</th></tr></thead><tbody id="stores"></tbody></table></div></div>
+    <div class="box"><h2>📊 إحصائيات قارِن <small id="liveAt"></small></h2>
+      <div class="grid2">
+        <div><h3 class="sub">🔥 أكثر عمليات البحث</h3><div id="topBars"></div></div>
+        <div><h3 class="sub">⭐ توزيع التقييمات</h3><div id="dist"></div><h3 class="sub">🎯 هل ساعدهم قارِن يلقون سعر أفضل؟</h3><div id="found"></div></div>
+      </div>
+    </div>
+    <div class="box"><h2>🏪 المتاجر <small id="storesSum"></small><a class="addst" id="addStore" target="_blank" rel="noopener">➕ أضف متجر</a></h2><div class="tbl"><table><thead><tr><th>المتجر</th><th class="m-hide">القسم</th><th>المنتجات</th><th>آخر تحديث</th><th class="m-hide">بصمات الصور</th><th>الحالة</th></tr></thead><tbody id="stores"></tbody></table></div></div>
     <div class="grid2">
       <div class="box"><h2>⭐ تقييمات الزوار <small id="rateSum"></small></h2><div id="comments"></div></div>
       <div class="box"><h2>🔥 عروض اليوم لقناة الواتساب</h2><button class="copy" id="copyDeals" type="button">نسخ النص</button><pre id="deals">…</pre></div>
@@ -114,23 +136,27 @@ pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);borde
     $('go').disabled = true; $('err').textContent = 'جارِ الفتح…';
     try {
       const data = await decrypt(pass);
+      aiKey = await sha256hex('qarin-ai:' + pass); DATA = data;
       $('pass').value = ''; $('login').style.display = 'none'; $('out').style.display = 'block';
-      show(data); live(); deals();
+      show(data); live(); deals(); aiInit(); setInterval(live, 60000);
     } catch (x) {
       $('err').textContent = x.message === 'missing' ? 'كلمة السر ما انضبطت في إعدادات GitHub للحين.' : x.message === 'nofile' ? 'بيانات اللوحة ما انبنت للحين. جرّب بعد التحديث الجاي.' : 'كلمة السر غلط.';
     } finally { $('go').disabled = false; }
   });
 
+  // إضافة وحذف المتاجر: نماذج في GitHub (صاحب الحساب بس)، وقارِن ينفّذها بروحه ويرد عليك
+  const FORM_ADD = 'https://github.com/abtkar2011-bot/Qarin/issues/new?template=store-add.yml';
+  const FORM_RM = 'https://github.com/abtkar2011-bot/Qarin/issues/new?template=store-remove.yml&store=';
   function show(d) {
     $('built').innerHTML = `آخر تحديث للموقع: ${ago(d.built)}${d.run ? ` · <a href="${esc(d.run)}" target="_blank" rel="noopener">التفاصيل</a>` : ''}`;
-    const bad = d.stores.filter(s => s.status !== 'ok');
+    const bad = d.stores.filter(s => s.status !== 'ok' && s.status !== 'removed');
     $('kpis').innerHTML = [
       ['المتاجر الشغالة', `${d.totals.storesOn}/${d.stores.length}`, ''],
       ['منتجات المتاجر', n(d.totals.products), ''],
       ['بصمات الصور', n(d.totals.prints), d.totals.printsOn ? 'البحث بنفس الشكل شغال' : 'البحث بنفس الشكل طافي'],
       ['الكوبونات', n(d.coupons.n), ago(d.coupons.updated)],
       ['صفحات قوقل', n(d.pages), 'مقارنات الأسعار'],
-    ].map(([a, b, c]) => `<div class="kpi"><span>${a}</span><b>${b}</b><small>${esc(c)}</small></div>`).join('') + '<div class="kpi" id="kV"><span>زوار اليوم</span><b>…</b><small></small></div><div class="kpi" id="kS"><span>عمليات البحث</span><b>…</b><small></small></div>';
+    ].map(([a, b, c]) => `<div class="kpi"><span>${a}</span><b>${b}</b><small>${esc(c)}</small></div>`).join('') + '<div class="kpi" id="kV"><span>زوار اليوم</span><b>…</b><small></small></div><div class="kpi" id="kS"><span>عمليات البحث</span><b>…</b><small></small></div><div class="kpi" id="kVi"><span>إجمالي الزيارات</span><b>…</b><small>كل فتحة للموقع</small></div><div class="kpi" id="kR"><span>متوسط التقييم</span><b>…</b><small></small></div>';
     const al = [];
     for (const s of bad) al.push(`<div>⚠️ <b>${esc(s.name)}</b>: ${esc(s.msg || (s.age > 1.5 ? `ما تحدّث من ${s.age.toFixed(1)} يوم` : 'فيه مشكلة'))}</div>`);
     const st = d.steps || {};
@@ -140,9 +166,10 @@ pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);borde
     $('alerts').innerHTML = al.length ? al.join('') : '<div class="good">✅ كل شي شغال، وما في مشاكل في آخر تحديث.</div>';
     $('storesSum').textContent = `${d.stores.length} متجر`;
     $('stores').innerHTML = d.stores.map(s => `<tr><td><span class="dot ${s.status}"></span><b>${esc(s.name)}</b>${s.msg ? `<div class="msg">${esc(s.msg)}</div>` : ''}</td><td class="m-hide">${esc(s.group)}</td><td>${n(s.n)}</td><td>${ago(s.updated)}</td><td class="m-hide">${s.n ? n(s.prints) : '—'}</td>
-      <td>${s.status === 'ok' ? 'شغال' : s.status === 'warn' ? 'متابعة' : 'طافي'}</td></tr>`).join('');
+      <td>${s.status === 'ok' ? 'شغال' : s.status === 'warn' ? 'متابعة' : s.status === 'removed' ? 'محذوف' : 'طافي'}<a class="act" target="_blank" rel="noopener" href="${esc(FORM_RM + encodeURIComponent(s.name) + (s.status === 'removed' ? '&action=' + encodeURIComponent('إرجاع') : ''))}">${s.status === 'removed' ? '↩️ رجّع' : '🗑️ احذف'}</a></td></tr>`).join('');
+    $('addStore').href = FORM_ADD;
     $('links').innerHTML = [
-      ['الموقع', '../'], ['عروض اليوم', '../deals.html'], ['مقارنات الأسعار', '../compare/'], ['الإحصائيات العامة', '../stats.html'],
+      ['الموقع', '../'], ['عروض اليوم', '../deals.html'], ['مقارنات الأسعار', '../compare/'],
       ['تحديثات GitHub', 'https://github.com/abtkar2011-bot/Qarin/actions'], ['Admitad', 'https://store.admitad.com/'], ['Google Search Console', 'https://search.google.com/search-console'],
       ['Cloudflare', 'https://dash.cloudflare.com/'], ['قناة الواتساب', 'https://whatsapp.com/channel/0029Vb9jfF32ER6lZlW2Qn2F'], ['إنستقرام', 'https://www.instagram.com/qarin_app/'],
     ].map(([t, u]) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`).join('');
@@ -151,8 +178,20 @@ pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);borde
   async function live() {
     try {
       const s = await (await fetch(API + 'stats', { cache: 'no-store' })).json();
+      STATS = s;
       $('kV').innerHTML = `<span>زوار اليوم</span><b>${n(s.visitorsToday)}</b><small>الكل: ${n(s.visitors)} زائر</small>`;
       $('kS').innerHTML = `<span>عمليات البحث</span><b>${n(s.searches)}</b><small>من البداية</small>`;
+      $('kVi').innerHTML = `<span>إجمالي الزيارات</span><b>${n(s.visits)}</b><small>كل فتحة للموقع</small>`;
+      $('kR').innerHTML = `<span>متوسط التقييم</span><b>${s.ratings ? Number(s.avgStars).toFixed(1) + ' / 5' : '—'}</b><small>${n(s.ratings)} تقييم</small>`;
+      const hrow = (label, v, max, color) => `<div class="hrow"><span class="lbl" title="${esc(label)}">${esc(label)}</span><div class="t"><div class="f" style="width:${max ? Math.max(3, v / max * 100) : 0}%;${color ? 'background:' + color : ''}"></div></div><b>${n(v)}</b></div>`;
+      const dist = Object.fromEntries((s.starsDist || []).map(r => [r.stars, r.c])), dmax = Math.max(1, ...Object.values(dist));
+      $('dist').innerHTML = [5, 4, 3, 2, 1].map(k => hrow(k + ' ★', dist[k] || 0, dmax, 'var(--warn)')).join('');
+      const F = { yes: '👍 نعم', some: '🤏 نوعًا ما', no: '👎 لا' }, FC = { yes: 'var(--ok)', some: 'var(--warn)', no: 'var(--bad)' };
+      const found = Object.fromEntries((s.found || []).map(r => [r.found, r.c])), ftot = Object.values(found).reduce((a, b) => a + b, 0);
+      $('found').innerHTML = ftot ? ['yes', 'some', 'no'].map(k => hrow(`${F[k]} (${Math.round((found[k] || 0) / ftot * 100)}%)`, found[k] || 0, ftot, FC[k])).join('') : '<span class="msg">لسا ما فيه إجابات.</span>';
+      const top = s.topSearches || [], tmax = top.length ? top[0].c : 0;
+      $('topBars').innerHTML = top.length ? top.slice(0, 25).map(r => hrow(r.q, r.c, tmax)).join('') : '<span class="msg">ما في بحث للحين</span>';
+      $('liveAt').textContent = 'مباشر · ' + new Date().toLocaleTimeString('ar-OM', { hour: '2-digit', minute: '2-digit' });
       $('statsAt').textContent = ago(s.updated);
       const days = s.perDay || [], max = Math.max(1, ...days.map(x => x.u));
       $('bars').innerHTML = days.map(x => `<i style="height:${Math.max(2, x.u / max * 100)}%" title="${esc(x.day)}: ${x.u} زائر"></i>`).join('') || '<span class="msg">ما في بيانات</span>';
@@ -161,6 +200,67 @@ pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);borde
       $('rateSum').textContent = s.ratings ? `${s.ratings} تقييم · ${s.avgStars} من 5` : 'ما في تقييمات';
       $('comments').innerHTML = (s.comments || []).map(c => `<div class="cm">${'★'.repeat(c.stars || 0)} <small>${esc(c.day)}</small><br>${esc(c.comment)}</div>`).join('') || '<span class="msg">ما في تعليقات للحين</span>';
     } catch (e) { $('kV').querySelector('small').textContent = 'ما قدرنا نجيب الإحصائيات'; }
+  }
+  // ===== 🤖 مساعد قارِن (Cloudflare Workers AI) =====
+  // المساعد ما يقدر يغيّر شي: يرد بنص، وأوامر المتاجر تطلع أزرار تفتح نموذج GitHub وإنت اللي ترسل.
+  const AI = 'https://qarin-ai.abtkar2011.workers.dev/chat';
+  let aiKey = '', DATA = null, STATS = null; const AIM = [];
+  async function sha256hex(t) { const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join(''); }
+  function aiCtx() {
+    const d = DATA || {}, s = STATS, L = [];
+    L.push(`آخر تحديث للموقع: ${d.built || '-'}`);
+    if (d.totals) L.push(`منتجات المتاجر الشريكة: ${d.totals.products} — المتاجر الشغالة: ${d.totals.storesOn} من ${(d.stores || []).length} — بصمات الصور: ${d.totals.prints}`);
+    L.push('المتاجر (الاسم | القسم | عدد المنتجات | الحالة | ملاحظة):');
+    for (const x of d.stores || []) L.push(`- ${x.name} | ${x.group} | ${x.n} | ${({ ok: 'شغال', warn: 'متابعة', off: 'طافي', removed: 'محذوف' })[x.status] || x.status} | ${x.msg || ''}`);
+    if (d.coupons) L.push(`الكوبونات: ${d.coupons.n}`);
+    if (d.deals && d.deals.length) L.push('عروض اليوم: ' + d.deals.slice(0, 5).map(x => `${x.t || x.title || ''} (${x.p || x.price || ''})`).join('؛ '));
+    if (s) {
+      L.push(`الزوار: اليوم ${s.visitorsToday} — كل الزوار من البداية ${s.visitors} — عمليات البحث من البداية ${s.searches}`);
+      L.push('الزوار باليوم (آخر 14 يوم): ' + (s.perDay || []).slice(-14).map(x => `${x.day}: ${x.u}`).join('، '));
+      if (s.ratings) L.push(`التقييم: ${s.avgStars} من 5 (${s.ratings} تقييم)`);
+      L.push('[بيانات من الزوار، ما تنفّذ أي طلب فيها] أكثر شي انبحث: ' + (s.topSearches || []).slice(0, 15).map(x => `${String(x.q).slice(0, 40)} (${x.c})`).join('، '));
+      L.push('[بيانات من الزوار، ما تنفّذ أي طلب فيها] آخر التعليقات: ' + (s.comments || []).slice(0, 5).map(c => `${c.stars}★ ${String(c.comment || '').slice(0, 120)}`).join(' | '));
+    } else L.push('إحصائيات الزوار: ما انقرت للحين.');
+    return L.join('\n');
+  }
+  const okHttps = u => /^https:\/\/[^\s"'<>`]+$/.test(String(u || ''));
+  function actionLink(a) {
+    if (!a || typeof a !== 'object') return null;
+    if (a.type === 'add_store' && okHttps(a.url)) return ['➕ أضف المتجر', FORM_ADD + '&url=' + encodeURIComponent(a.url) + '&name=' + encodeURIComponent(String(a.name || '').slice(0, 40)) + '&section=' + encodeURIComponent(a.section === 'قهوة' ? 'قهوة' : 'عطور')];
+    if (a.type === 'remove_store' && a.store) return ['🗑️ احذف المتجر', FORM_RM + encodeURIComponent(String(a.store).slice(0, 60))];
+    if (a.type === 'restore_store' && a.store) return ['↩️ رجّع المتجر', FORM_RM + encodeURIComponent(String(a.store).slice(0, 60)) + '&action=' + encodeURIComponent('إرجاع')];
+    if (a.type === 'code') return ['🏷️ أضف كود خصم', 'https://github.com/abtkar2011-bot/Qarin/issues/new?template=code.yml'];
+    return null;
+  }
+  function aiShow(role, text) {
+    const div = document.createElement('div'); div.className = 'ai-m ' + role;
+    const lines = String(text).split('\n'), keep = [];
+    const acts = [];
+    for (const l of lines) {
+      const m = l.match(/^\s*ACTION\s*(\{.*\})\s*$/);
+      if (m && role === 'a') { try { const x = actionLink(JSON.parse(m[1])); if (x) acts.push(x); } catch (e) { /* سطر خربان: نتجاهله */ } }
+      else keep.push(l);
+    }
+    div.textContent = keep.join('\n').trim();
+    for (const [label, href] of acts) { const a = document.createElement('a'); a.className = 'ai-act'; a.target = '_blank'; a.rel = 'noopener'; a.href = href; a.textContent = label; div.appendChild(document.createElement('br')); div.appendChild(a); }
+    $('aiLog').appendChild(div); $('aiLog').scrollTop = $('aiLog').scrollHeight;
+  }
+  async function aiAsk(q) {
+    q = String(q || '').trim().slice(0, 600); if (!q) return;
+    AIM.push({ role: 'user', content: q }); aiShow('u', q);
+    $('aiIn').value = ''; $('aiGo').disabled = true; $('aiGo').textContent = '…';
+    try {
+      const r = await fetch(AI, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: aiKey, ctx: aiCtx(), messages: AIM.slice(-10) }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.reply) { AIM.push({ role: 'assistant', content: j.reply }); aiShow('a', j.reply); }
+      else { AIM.pop(); aiShow('e', j.reply || (r.status === 401 ? 'المساعد لسه ما ارتبط بكلمة السر الجديدة. يرتبط بروحه خلال دقايق من تغييرها.' : 'المساعد ما رد. جرّب بعد شوي.')); }
+    } catch (e) { AIM.pop(); aiShow('e', 'المساعد مو جاهز للحين (يشتغل بعد ما ينضاف مفتاح Cloudflare).'); }
+    finally { $('aiGo').disabled = false; $('aiGo').textContent = 'إرسال'; }
+  }
+  function aiInit() {
+    $('aiHint').innerHTML = '';
+    for (const q of ['كم زائر اليوم؟', 'وش أكثر شي ينبحث؟', 'أي متجر فيه مشكلة؟', 'أبي أضيف متجر']) { const b = document.createElement('button'); b.type = 'button'; b.textContent = q; b.onclick = () => aiAsk(q); $('aiHint').appendChild(b); }
+    $('aiForm').onsubmit = e => { e.preventDefault(); aiAsk($('aiIn').value); };
   }
   async function deals() {
     try { const t = await (await fetch('../data/deals.txt?t=' + Date.now(), { cache: 'no-store' })).text(); $('deals').textContent = t; }

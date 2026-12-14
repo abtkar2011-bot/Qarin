@@ -4,7 +4,11 @@
 // الناتج: <out>/<store>.json بشكل مضغوط:
 //   { updated, cur, items: [[title, price, image, url, tags, original?, rating?, reviews?], ...], brands: [...] }
 const fs = require('fs'), path = require('path');
-const OUT = process.argv[2] || 'partners';
+const APPLY_OFF = process.argv[2] === '--apply-off';   // بس نشيل المتاجر المحذوفة من القوائم الجاهزة (نشر سريع)
+const OUT = (APPLY_OFF ? process.argv[3] : process.argv[2]) || 'partners';
+// متاجر انضافت أو انحذفت من صفحة الأدمن (نموذج «متجر» في GitHub). الملف يعدّله قارِن بروحه
+const LOCAL = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, '../../stores_local.json'), 'utf8')); } catch (e) { return {}; } })();
+const ADDED = LOCAL.added || {}, OFF = new Set(LOCAL.off || []);
 const UA = 'Mozilla/5.0 (compatible; QarinBot/1.0; +https://abtkar2011-bot.github.io/Qarin/about.html)';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 // بعض الأسماء عندهم مكتوبة بترميز خربان («GiÃ²» بدل «Giò»): نرجّعها
@@ -449,6 +453,13 @@ const HOME = {
   woodestic: ['https://woodestic.com', 'woodestic | wooden board games | wooden table games | game | crokinole | billiards | ألعاب طاولة خشب | لعبة طاولة | كروكينول', 'USD'],
 };
 // صفحة حماية أو متجر مقفل (مو أي صفحة فيها سكربت Cloudflare العادي)
+for (const [k, v] of Object.entries(ADDED)) if (!HOME[k]) HOME[k] = [v.home, v.tags || v.name, v.cur || 'OMR'];
+// متجر جديد من الأدمن: نقراه بنفس طرق «قارِن يصلّح نفسه» (Shopify ← WooCommerce ← Ecwid ← Odoo ← JSON-LD)
+const addedStore = key => async () => {
+  const r = await autoStore(key, 5, null);
+  if (!r || !r.data) { const e = new Error(r && r.blocked ? 'الموقع حاجبنا (حماية أو مقفل)' : 'ما قدرنا نقرأ منتجات المتجر'); e.noheal = true; throw e; }
+  r.data.via = r.via; return r.data;
+};
 const isBlocked = r => ((r.status === 403 || r.status === 503 || r.status === 429) && /just a moment|cf-chl|one moment, please|attention required|access denied/i.test(r.text.slice(0, 30000)))
   || /<title>[^<]*(just a moment|one moment, please|attention required)/i.test(r.text.slice(0, 5000))
   || (r.text.length < 80000 && /هذا المتجر غير متاح|store is (?:not |un)available/i.test(r.text));
@@ -513,8 +524,21 @@ async function autoStore(key, min, prevItems) {
   return null;
 }
 
-module.exports = { parseVListing, parseShopify, parseWoo, parseOdoo, parseLdProduct, parseKyte, autoStore, HOME };
-if (require.main === module) (async () => {
+module.exports = { parseVListing, parseShopify, parseWoo, parseOdoo, parseLdProduct, parseKyte, autoStore, HOME, searchUrl, ADDED, OFF };
+function searchUrl(home, via) {
+  const B = String(home).replace(/\/+$/, '');
+  if (/^Shopify/.test(via)) return B + '/search?q=';
+  if (/^WooCommerce/.test(via)) return B + '/?post_type=product&s=';
+  if (/^Odoo/.test(via)) return B + '/shop?search=';
+  return B + '/';
+}
+if (require.main === module && APPLY_OFF) {
+  // نشر سريع: نشيل المتاجر المحذوفة من القوائم المحفوظة على طول
+  let ix = {}; try { ix = JSON.parse(fs.readFileSync(path.join(OUT, 'index.json'), 'utf8')); } catch (e) { process.exit(0); }
+  for (const k of OFF) { delete ix[k]; try { fs.unlinkSync(path.join(OUT, k + '.json')); } catch (e) { /* */ } }
+  fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(ix));
+  console.log('off:', [...OFF].join(',') || '-');
+} else if (require.main === module) (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const index = {};
   // كلمات أسماء المحاصيل والمحامص في كل متجر قهوة (عشان بحث «أدهم» أو «دبليو» يوصل للمتجر الصحيح)
@@ -525,14 +549,16 @@ if (require.main === module) (async () => {
     .replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/چ/g, 'ج').replace(/ڤ/g, 'ف').replace(/[گک]/g, 'ك').replace(/ی/g, 'ي');
   const namesOf = items => [...new Set(items.flatMap(x => nrm(x[0] + ' ' + String(x[4]).split(' | ').filter(t => /محمص|roaster/i.test(t)).join(' '))
     .split(/[^a-z0-9\u0600-\u06ff]+/).map(w => w.replace(/^(ال|لل|بال|وال)(?=...)/, '')).filter(w => w.length >= 3 && !/^\d+$/.test(w) && !STOP.has(w))))].slice(0, 3000);
+  for (const [k, v] of Object.entries(ADDED)) if (v.section === 'coffee') COFFEE.add(k);
   const STATUS = {};
   let healMs = 0;   // وقت المحاولات العامة كلها (حد أقصى 12 دقيقة بالتشغيل)
   const MIN = { bunalqassab: 8, spirithub: 10, rawasi: 5, yield: 5, sura: 5, fooh: 5, amouage: 10, oudbank: 10, omanluxury: 10, alhajis: 10, raydan: 10, ibraq: 10, almajed: 10, artal: 3, nawader: 10, alkhanjar: 10, openhagen: 10, woodestic: 10 };
   for (const [name, fn] of [['vperfumes', vperfumes], ['dermazone', dermazone], ['copper', copper], ['bunalqassab', bunalqassab], ['spirithub', spirithub], ['souqalbon', souqalbon], ['epanda', epanda], ['rawasi', rawasi], ['yield', yieldOm], ['sura', sura], ['fooh', fooh], ['mahaseel', mahaseel], ['muthalath', muthalath], ['barista', barista],
-    ['amouage', amouage], ['swissarabian', swissarabian], ['asgharali', asgharali], ['omanluxury', omanluxury], ['alhajis', alhajis], ['oudbank', oudbank], ['boulevard', boulevard], ['oudworlds', oudworlds], ['raydan', raydan], ['ibraq', ibraq], ['almajed', almajed], ['artal', artal], ['nawader', nawader], ['alkhanjar', alkhanjar], ['openhagen', openhagen], ['woodestic', woodestic]]) {
+    ['amouage', amouage], ['swissarabian', swissarabian], ['asgharali', asgharali], ['omanluxury', omanluxury], ['alhajis', alhajis], ['oudbank', oudbank], ['boulevard', boulevard], ['oudworlds', oudworlds], ['raydan', raydan], ['ibraq', ibraq], ['almajed', almajed], ['artal', artal], ['nawader', nawader], ['alkhanjar', alkhanjar], ['openhagen', openhagen], ['woodestic', woodestic], ...Object.keys(ADDED).map(k => [k, addedStore(k)])]) {
     // ONLY=amouage,oudbank: نبني متاجر معيّنة بس (للتجربة)
-    if (process.env.ONLY && !process.env.ONLY.split(',').includes(name)) continue;
-    try {
+    if (OFF.has(name)) { try { fs.unlinkSync(path.join(OUT, name + '.json')); } catch (e) { /* */ } console.log(name, 'OFF (removed from admin)'); continue; }
+    const skip = process.env.ONLY && !process.env.ONLY.split(',').includes(name);
+    if (!skip) try {
       const min = MIN[name] || 20;
       let data, via = '';
       try {
@@ -541,7 +567,7 @@ if (require.main === module) (async () => {
         if (data.items.length < min) throw new Error('too few items: ' + data.items.length);
       } catch (e1) {
         // قارِن يصلّح نفسه: نجرب الطرق العامة قبل ما نعتبره خربان
-        if (e1.gone || healMs > 12 * 60e3) throw e1;
+        if (e1.gone || e1.noheal || healMs > 12 * 60e3) throw e1;
         let prev = null; try { prev = JSON.parse(fs.readFileSync(path.join(OUT, name + '.json'), 'utf8')).items; } catch (x) { /* ما فيه قائمة قديمة */ }
         const t0 = Date.now();
         const fix = await autoStore(name, min, prev).catch(() => null);
@@ -563,9 +589,15 @@ if (require.main === module) (async () => {
       else console.log(name, 'FAILED', e.message, old ? `(keeping the list from ${age.toFixed(1)} days ago)` : '(no list)');
       STATUS[name] = { ok: false, msg: String(e.message).slice(0, 160), gone: !!e.gone, removed: !!(old && (e.gone || !(age <= 3))), age: isFinite(age) ? +age.toFixed(1) : null };
     }
-    try { const d = JSON.parse(fs.readFileSync(path.join(OUT, name + '.json'), 'utf8')); index[name] = { updated: d.updated, n: d.items.length, brands: d.brands, ...(d.names ? { names: d.names } : {}) }; } catch (e) { /* ما في ملف */ }
+    try {
+      const d = JSON.parse(fs.readFileSync(path.join(OUT, name + '.json'), 'utf8'));
+      index[name] = { updated: d.updated, n: d.items.length, brands: d.brands, ...(d.names ? { names: d.names } : {}) };
+      // متجر من الأدمن: الموقع ياخذ اسمه وقسمه ورابط البحث فيه من هني
+      const A = ADDED[name];
+      if (A) index[name].meta = { name: A.name, home: A.home, section: A.section === 'coffee' ? 'coffee' : 'perfume', cur: A.cur || 'OMR', search: searchUrl(A.home, d.via || A.via || '') };
+    } catch (e) { /* ما في ملف */ }
   }
   fs.writeFileSync(path.join(OUT, 'index.json'), JSON.stringify(index));
-  // حالة كل متجر في هالتشغيل (لصفحة الأدمن)، برا مجلد الموقع
-  try { fs.writeFileSync(process.env.STATUS_FILE || '/tmp/qarin_status.json', JSON.stringify({ at: new Date().toISOString(), stores: STATUS })); } catch (e) { /* عادي */ }
+  // حالة كل متجر في هالتشغيل (لصفحة الأدمن)، برا مجلد الموقع. تشغيل متجر واحد (ONLY) ما يكتبها عشان التنبيهات ما تتلخبط
+  if (!process.env.ONLY) try { fs.writeFileSync(process.env.STATUS_FILE || '/tmp/qarin_status.json', JSON.stringify({ at: new Date().toISOString(), stores: STATUS })); } catch (e) { /* عادي */ }
 })();

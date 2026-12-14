@@ -15,6 +15,10 @@ on:
         description: "نشر سريع بالمنتجات المحفوظة (yes) بدل تحميل كل شي من جديد"
         required: false
         default: "no"
+      only:
+        description: "قراءة متاجر معيّنة بس (مثل fooh,copper) فوق القوائم المحفوظة"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -109,15 +113,23 @@ jobs:
         id: partners
         continue-on-error: true
         timeout-minutes: 90
+        env:
+          ONLY_IN: ${{ github.event.inputs.only }}
         run: |
           want=$(sha256sum tools/partners/build.js | cut -c1-16)
           have=$(cat partners/.builder 2>/dev/null || true)
-          if { [ "${{ github.event_name }}" = "push" ] || [ "${{ github.event.inputs.quick }}" = "yes" ]; } && [ -f partners/index.json ] && [ "$want" = "$have" ]; then
+          if [[ "$ONLY_IN" =~ ^[a-z0-9]+(,[a-z0-9]+)*$ ]] && [ -f partners/index.json ] && [ "$want" = "$have" ]; then
+            # متجر جديد أو راجع من الأدمن: نقراه هو بس، والباقي من القوائم المحفوظة
+            ONLY="$ONLY_IN" node tools/partners/build.js partners
+            echo "built=yes" >> "$GITHUB_OUTPUT"
+          elif { [ "${{ github.event_name }}" = "push" ] || [ "${{ github.event.inputs.quick }}" = "yes" ]; } && [ -f partners/index.json ] && [ "$want" = "$have" ]; then
             echo "Using saved partner products"; echo "built=no" >> "$GITHUB_OUTPUT"
           else
             node tools/partners/build.js partners && echo "$want" > partners/.builder
             echo "built=yes" >> "$GITHUB_OUTPUT"
           fi
+          # المتاجر المحذوفة من الأدمن تختفي على طول حتى في النشر السريع
+          node tools/partners/build.js --apply-off partners || true
           ls -la partners
 
       - name: Save partner stores
