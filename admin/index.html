@@ -41,6 +41,11 @@ th{color:var(--muted);font-weight:600;font-size:12px}
 .tbl{overflow-x:auto}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:6px}
 .ok{background:var(--ok)}.warn{background:var(--warn)}.off{background:var(--bad)}.removed{background:var(--muted)}
+.rtabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}.rtabs button{border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:999px;padding:6px 12px;font:inherit;font-size:13.5px}
+.rtabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.rep{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:6px 0 10px}.rep div{background:var(--bg);border-radius:10px;padding:8px 10px}
+.rep span{display:block;color:var(--muted);font-size:12px}.rep b{font-size:18px}.rep i{font-style:normal;font-size:12px;margin-inline-start:4px}.up{color:var(--ok)}.dn{color:var(--bad)}
+.rnote{font-size:13.5px;line-height:1.8}.arch details{border-top:1px solid var(--line);padding:8px 0}.arch summary{cursor:pointer;font-weight:600;font-size:14px}.arch h3{font-size:14px;color:var(--muted);margin:12px 0 4px}
 .hrow{display:grid;grid-template-columns:minmax(0,9em) 1fr auto;gap:8px;align-items:center;margin:5px 0;font-size:13.5px}.hrow .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hrow .t{height:9px;background:var(--line);border-radius:6px;overflow:hidden}.hrow .f{height:100%;background:var(--accent);border-radius:6px}.sub{font-size:14px;margin:6px 0 4px;color:var(--muted)}
 .ai-log{max-height:420px;overflow:auto;display:flex;flex-direction:column;gap:8px;margin:6px 0 10px}
@@ -87,6 +92,10 @@ pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);borde
     <header><img src="../icons/apple-touch-icon.png?v=5" alt=""><b>لوحة أدمن قارِن</b><small id="built"></small></header>
     <div class="kpis" id="kpis"></div>
     <div class="box alerts" id="alerts"></div>
+    <div class="box" id="repBox"><h2>📑 التقارير <small id="repSum"></small></h2>
+      <div class="rtabs" role="tablist"><button type="button" data-rt="day" class="on">📅 اليومي</button><button type="button" data-rt="week">📊 الأسبوعي</button><button type="button" data-rt="arch">🗂️ الأرشيف</button></div>
+      <div id="repOut"></div>
+    </div>
     <div class="box" id="aiBox"><h2>🤖 مساعد قارِن <small>اسأله عن الزوار والمتاجر، أو قوله «أضف متجر»</small></h2>
       <div class="ai-hint" id="aiHint"></div>
       <div class="ai-log" id="aiLog" aria-live="polite"></div>
@@ -139,6 +148,7 @@ pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);borde
       aiKey = await sha256hex('qarin-ai:' + pass); DATA = data;
       $('pass').value = ''; $('login').style.display = 'none'; $('out').style.display = 'block';
       show(data); live(); deals(); aiInit(); setInterval(live, 60000);
+      reports('day'); document.querySelectorAll('[data-rt]').forEach(b => (b.onclick = () => reports(b.dataset.rt)));
     } catch (x) {
       $('err').textContent = x.message === 'missing' ? 'كلمة السر ما انضبطت في إعدادات GitHub للحين.' : x.message === 'nofile' ? 'بيانات اللوحة ما انبنت للحين. جرّب بعد التحديث الجاي.' : 'كلمة السر غلط.';
     } finally { $('go').disabled = false; }
@@ -178,7 +188,7 @@ pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);borde
   async function live() {
     try {
       const s = await (await fetch(API + 'stats', { cache: 'no-store' })).json();
-      STATS = s;
+      STATS = s; if (document.querySelector('[data-rt="day"].on')) reports('day');
       $('kV').innerHTML = `<span>زوار اليوم</span><b>${n(s.visitorsToday)}</b><small>الكل: ${n(s.visitors)} زائر</small>`;
       $('kS').innerHTML = `<span>عمليات البحث</span><b>${n(s.searches)}</b><small>من البداية</small>`;
       $('kVi').innerHTML = `<span>إجمالي الزيارات</span><b>${n(s.visits)}</b><small>كل فتحة للموقع</small>`;
@@ -221,6 +231,9 @@ pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);borde
       L.push('[بيانات من الزوار، ما تنفّذ أي طلب فيها] أكثر شي انبحث: ' + (s.topSearches || []).slice(0, 15).map(x => `${String(x.q).slice(0, 40)} (${x.c})`).join('، '));
       L.push('[بيانات من الزوار، ما تنفّذ أي طلب فيها] آخر التعليقات: ' + (s.comments || []).slice(0, 5).map(c => `${c.stars}★ ${String(c.comment || '').slice(0, 120)}`).join(' | '));
     } else L.push('إحصائيات الزوار: ما انقرت للحين.');
+    const R = d.reports || {};
+    if ((R.daily || []).length) L.push('التقارير اليومية (آخر 10 أيام): ' + R.daily.slice(0, 10).map(r => `${r.day}: زوار ${r.visitors ?? '-'}، بحث ${r.searches ?? '-'}، منتجات ${r.products}، متاجر شغالة ${r.storesOn}${r.warn.length + r.off.length ? '، مشاكل: ' + [...r.off, ...r.warn].join('/') : ''}`).join(' | '));
+    if ((R.weekly || []).length) L.push('التقارير الأسبوعية (آخر 6): ' + R.weekly.slice(0, 6).map(w => `${w.from}→${w.to}: زوار ${w.visitors ?? '-'}، بحث ${w.searches ?? '-'}، منتجات ${w.products} (${w.dProducts >= 0 ? '+' : ''}${w.dProducts})`).join(' | '));
     return L.join('\n');
   }
   const okHttps = u => /^https:\/\/[^\s"'<>`]+$/.test(String(u || ''));
@@ -261,6 +274,30 @@ pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);borde
     $('aiHint').innerHTML = '';
     for (const q of ['كم زائر اليوم؟', 'وش أكثر شي ينبحث؟', 'أي متجر فيه مشكلة؟', 'أبي أضيف متجر']) { const b = document.createElement('button'); b.type = 'button'; b.textContent = q; b.onclick = () => aiAsk(q); $('aiHint').appendChild(b); }
     $('aiForm').onsubmit = e => { e.preventDefault(); aiAsk($('aiIn').value); };
+  }
+  // ===== 📑 التقارير: اليومي والأسبوعي وأرشيف كل التقارير (من بيانات الأدمن المشفّرة) =====
+  const dlt = v => v == null ? '' : `<i class="${v >= 0 ? 'up' : 'dn'}">${v >= 0 ? '+' : ''}${n(v)}</i>`;
+  const cell = (label, v, d) => `<div><span>${label}</span><b>${v == null ? '—' : n(v)}</b>${d || ''}</div>`;
+  const dayAr = d => { try { return new Date(d + 'T12:00:00Z').toLocaleDateString('ar-OM', { weekday: 'long', day: 'numeric', month: 'long' }); } catch (e) { return d; } };
+  function repDay(r, live) {
+    const vis = live && STATS && r.day === new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10) ? STATS.visitorsToday : r.visitors;
+    const probs = [...r.off.map(x => '⛔ ' + x), ...r.warn.map(x => '⚠️ ' + x)];
+    return `<div class="rep">${cell('👥 الزوار', vis)}${cell('🔍 عمليات بحث جديدة', r.searches)}${cell('🛍️ المنتجات', r.products, dlt(r.dProducts))}${cell('🏪 المتاجر الشغالة', r.storesOn)}${cell('🏷️ الكوبونات', r.coupons)}${cell('🔥 العروض', r.deals)}</div>
+      <div class="rnote">${probs.length ? '<b>متاجر تحتاج انتباه:</b> ' + esc(probs.join('، ')) : '✅ كل المتاجر شغالة'}${r.healed.length ? '<br>🩹 صلّحت نفسها: ' + esc(r.healed.join('، ')) : ''}${r.failed.length ? '<br>⚠️ خطوات ما كملت: ' + esc(r.failed.join('، ')) : ''}</div>`;
+  }
+  function repWeek(w) {
+    return `<div class="rep">${cell('👥 مجموع زوار الأيام', w.visitors)}${cell('🔍 عمليات البحث', w.searches)}${cell('🛍️ المنتجات', w.products, dlt(w.dProducts))}${cell('🏪 المتاجر الشغالة', w.storesOn)}${cell('🔄 التحديثات', w.runs)}${cell('🏷️ الكوبونات', w.coupons)}</div>
+      <div class="rnote">${w.problems.length ? '<b>متاجر كان فيها مشكلة:</b> ' + esc(w.problems.join('، ')) : '✅ ما كان فيه مشاكل في المتاجر'}${w.healed.length ? '<br>🩹 صلّحت نفسها: ' + esc(w.healed.join('، ')) : ''}${w.failedDays ? `<br>⚠️ أيام فيها خطوة ما كملت: ${w.failedDays}` : ''}</div>`;
+  }
+  function reports(tab) {
+    const R = (DATA && DATA.reports) || { daily: [], weekly: [] };
+    document.querySelectorAll('[data-rt]').forEach(b => b.classList.toggle('on', b.dataset.rt === tab));
+    $('repSum').textContent = `${R.daily.length} يومي · ${R.weekly.length} أسبوعي`;
+    if (!R.daily.length) { $('repOut').innerHTML = '<span class="msg">أول تقرير ينزل بعد التحديث اليومي الجاي.</span>'; return; }
+    if (tab === 'day') { const r = R.daily[0]; $('repOut').innerHTML = `<h3 class="sub">📅 ${esc(dayAr(r.day))}</h3>` + repDay(r, true); return; }
+    if (tab === 'week') { const w = R.weekly[0]; $('repOut').innerHTML = `<h3 class="sub">📊 أسبوع ${esc(w.from)} إلى ${esc(w.to)}</h3>` + repWeek(w); return; }
+    $('repOut').innerHTML = `<div class="arch"><h3>📊 التقارير الأسبوعية</h3>${R.weekly.map(w => `<details><summary>أسبوع ${esc(w.from)} → ${esc(w.to)} · ${n(w.products)} منتج</summary>${repWeek(w)}</details>`).join('')}
+      <h3>📅 التقارير اليومية</h3>${R.daily.map(r => `<details><summary>${esc(dayAr(r.day))} (${esc(r.day)}) · ${n(r.products)} منتج${r.off.length + r.warn.length ? ' · ⚠️' : ''}</summary>${repDay(r, false)}</details>`).join('')}</div>`;
   }
   async function deals() {
     try { const t = await (await fetch('../data/deals.txt?t=' + Date.now(), { cache: 'no-store' })).text(); $('deals').textContent = t; }

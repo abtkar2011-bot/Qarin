@@ -138,12 +138,7 @@ async function build() {
 }
 
 // ===== التقرير اليومي (بعد التحديث اليومي) =====
-const STATS = 'https://qarin-ebay.abtkar2011.workers.dev/stats';
 async function daily(h, prev) {
-  let st = null;
-  try { st = await (await fetch(STATS, { signal: AbortSignal.timeout(20000) })).json(); } catch (e) { console.log('stats', e.message); }
-  const days = (st && st.perDay) || [];
-  const today = days[days.length - 1], yest = days[days.length - 2];
   const d = h.products - ((prev && prev.products) || h.products);
   const probs = (h.stores || []).filter(x => x.status !== 'ok' && x.status !== 'removed');
   const healed = (h.stores || []).filter(x => (h.healed || []).includes(x.k));
@@ -153,14 +148,12 @@ async function daily(h, prev) {
     `- **المنتجات:** ${num(h.products)} (${d >= 0 ? '+' : ''}${num(d)} عن آخر تحديث)`,
     `- **المتاجر الشغالة:** ${h.storesOn} من ${(h.stores || []).filter(x => x.status !== 'removed').length}`,
     `- **الكوبونات:** ${num(h.coupons)} — **العروض:** ${num(h.deals)}`,
-    st ? `- **الزوار:** أمس ${num(yest && yest.u)} — اليوم لين الحين ${num(today && today.u)} — الكل ${num(st.visitors)}` : '- **الزوار:** ما قدرت أقرأ الإحصائيات اليوم',
-    st ? `- **عمليات البحث من البداية:** ${num(st.searches)}${st.ratings ? ` — **التقييم:** ${st.avgStars} من 5 (${num(st.ratings)})` : ''}` : null,
     '',
     probs.length ? '**متاجر فيها مشكلة:**' : '✅ كل المتاجر شغالة',
     ...probs.map(x => `- ${x.status === 'off' ? '⛔' : '⚠️'} ${x.name}: ${x.msg || ''}`),
     healed.length ? '\n**صلّحت نفسها:** ' + healed.map(x => x.name).join('، ') : null,
     '',
-    `التفاصيل وكلمات البحث: ${SITE}admin/`,
+    `الزوار وكلمات البحث والتقرير الكامل في صفحة الأدمن: ${SITE}admin/`,
   ].filter(x => x !== null);
   const it = await issue('📊 التقرير اليومي', 'كل يوم بعد تحديث قارِن ينزل هني تقرير اليوم.', ['تقرير']);
   await comment(it.number, L.join('\n'));

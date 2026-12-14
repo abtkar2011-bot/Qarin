@@ -202,6 +202,14 @@ jobs:
           COUPONS_FEED_URL: ${{ secrets.COUPONS_FEED_URL }}
         run: python3 build_coupons.py
 
+      # زوار كل يوم لأرشيف تقارير الأدمن (كاش خاص، مو في الفرع العام)
+      - name: Restore admin history
+        uses: actions/cache/restore@v4
+        with:
+          path: adminhist
+          key: qarin-adminhist-${{ github.run_id }}
+          restore-keys: qarin-adminhist-
+
       # 🔐 بيانات صفحة الأدمن، مشفّرة بكلمة السر (ADMIN_PASS في أسرار المستودع)
       - name: Admin data
         continue-on-error: true
@@ -213,7 +221,15 @@ jobs:
           ST_SEO: ${{ steps.seo.outcome }}
         run: |
           git clone -q --depth 1 -b health-out "https://github.com/${{ github.repository }}.git" /tmp/hp 2>/dev/null || mkdir -p /tmp/hp
+          curl -fsS -m 30 https://qarin-ebay.abtkar2011.workers.dev/stats -o /tmp/qstats.json || echo "stats not reachable"
           node tools/admin/build.js partners adminout
+
+      - name: Save admin history
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: adminhist
+          key: qarin-adminhist-${{ github.run_id }}
 
       # صحة المتاجر للتقرير الأسبوعي: ننقلها لمهمة صغيرة لحالها (هي بس اللي عندها صلاحية الكتابة)
       - name: Store health file

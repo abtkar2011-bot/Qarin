@@ -56,9 +56,57 @@ fs.mkdirSync(OUT, { recursive: true });
     fresh: !!(run && run.stores),   // المتاجر انقرت فعلاً في هالتشغيل (مو نشر سريع بقوائم محفوظة)
     healed: run && run.stores ? Object.keys(run.stores).filter(k => run.stores[k].ok && run.stores[k].healed) : [] };
   const prev = readJ(process.env.HEALTH_PREV || '/tmp/hp/log.json', []);
-  const log = (Array.isArray(prev) ? prev : []).concat([day]).filter(d => Date.parse(d.at) > now - 45 * 864e5).slice(-300);
+  // نخلي التشغيلات اليومية الحقيقية سنة كاملة (لأرشيف التقارير)، والنشر السريع أسبوعين بس
+  const realRun = d => d.fresh != null ? d.fresh : d.event !== 'push';
+  const log = (Array.isArray(prev) ? prev : []).concat([day]).filter(d => Date.parse(d.at) > now - (realRun(d) ? 400 : 14) * 864e5).slice(-1500);
   fs.writeFileSync(path.join(OUT, 'log.json'), JSON.stringify(log));
   fs.writeFileSync(path.join(OUT, 'health.json'), JSON.stringify({ ...day, stores: stores.map(s => ({ k: s.k, name: s.name, group: s.group, n: s.n, age: s.age, prints: s.prints, status: s.status, msg: clean(s.msg) })) }, null, 1));
+  data.reports = buildReports(log, visitorsHistory());
+}
+
+// ===== 📑 أرشيف التقارير (اليومية والأسبوعية) — داخل بيانات الأدمن المشفّرة بس =====
+// الزوار باليوم ينحفظون في كاش GitHub (adminhist) مو في الفرع العام، عشان الإحصائيات تبقى للأدمن بس
+function visitorsHistory() {
+  const dir = process.env.ADMIN_HIST || 'adminhist';
+  fs.mkdirSync(dir, { recursive: true });
+  const vis = readJ(path.join(dir, 'visitors.json'), {}) || {};
+  const qs = readJ(process.env.STATS_FILE || '/tmp/qstats.json', null);
+  if (qs && Array.isArray(qs.perDay)) {
+    for (const x of qs.perDay) if (x && /^\d{4}-\d{2}-\d{2}$/.test(x.day)) vis[x.day] = Object.assign(vis[x.day] || {}, { u: +x.u || 0 });
+    const today = new Date(now + 4 * 3600e3).toISOString().slice(0, 10);
+    vis[today] = Object.assign(vis[today] || {}, { s: +qs.searches || 0, v: +qs.visits || 0, t: +qs.visitors || 0, r: +qs.ratings || 0 });
+  }
+  fs.writeFileSync(path.join(dir, 'visitors.json'), JSON.stringify(vis));
+  return vis;
+}
+function buildReports(log, vis) {
+  const dayOf = iso => new Date(Date.parse(iso) + 4 * 3600e3).toISOString().slice(0, 10);
+  const shift = (d, k) => new Date(Date.parse(d + 'T00:00:00Z') + k * 864e5).toISOString().slice(0, 10);
+  const real = d => d.fresh != null ? d.fresh : d.event !== 'push';
+  const nm = k => NAME[k] || k;
+  const byDay = new Map();
+  for (const d of log) if (d && d.at && real(d)) byDay.set(dayOf(d.at), d);   // آخر تحديث حقيقي في كل يوم
+  const days = [...byDay.keys()].sort();
+  const snap = d => { for (let i = 0; i < 3; i++) { const v = vis[shift(d, -i)]; if (v && v.s != null) return v; } return null; };
+  const daily = days.map((dd, i) => {
+    const d = byDay.get(dd), p = i ? byDay.get(days[i - 1]) : null, v = vis[dd] || {}, a = snap(dd), b = snap(shift(dd, -1));
+    return { day: dd, products: d.products, dProducts: p ? d.products - p.products : null, storesOn: d.storesOn, coupons: d.coupons, deals: d.deals, pages: d.pages, prints: d.prints,
+      warn: (d.warn || []).map(nm), off: (d.off || []).map(nm), healed: (d.healed || []).map(nm),
+      failed: Object.entries(d.steps || {}).filter(([, x]) => x === 'failure').map(([k]) => k),
+      visitors: v.u != null ? v.u : null, searches: a && b && a !== b ? a.s - b.s : null };
+  });
+  const weeks = new Map();
+  for (const r of daily) { const dt = new Date(r.day + 'T00:00:00Z'); const ws = shift(r.day, -dt.getUTCDay()); (weeks.get(ws) || weeks.set(ws, []).get(ws)).push(r); }
+  const weekly = [...weeks.entries()].map(([ws, rs]) => {
+    const last = rs[rs.length - 1], first = rs[0];
+    let vsum = 0, vdays = 0; for (let i = 0; i < 7; i++) { const v = vis[shift(ws, i)]; if (v && v.u != null) { vsum += v.u; vdays++; } }
+    const a = snap(shift(ws, 6)) || snap(last.day), b = snap(shift(ws, -1));
+    const uniq = xs => [...new Set(xs)];
+    return { from: ws, to: shift(ws, 6), runs: rs.length, products: last.products, dProducts: first.dProducts != null ? last.products - (first.products - first.dProducts) : last.products - first.products,
+      storesOn: last.storesOn, coupons: last.coupons, visitors: vdays ? vsum : null, searches: a && b && a !== b ? a.s - b.s : null,
+      problems: uniq(rs.flatMap(r => [...r.warn, ...r.off])), healed: uniq(rs.flatMap(r => r.healed)), failedDays: rs.filter(r => r.failed.length).length };
+  });
+  return { daily: daily.reverse(), weekly: weekly.reverse() };
 }
 const pass = process.env.ADMIN_PASS || '';
 if (!pass) {
