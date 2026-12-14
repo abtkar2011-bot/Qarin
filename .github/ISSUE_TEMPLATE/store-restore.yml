@@ -1,0 +1,13 @@
+name: إرجاع متجر
+description: رجّع متجر شلته من قارِن من قبل
+title: "متجر: إرجاع"
+labels: ["متجر"]
+body:
+  - type: input
+    id: store
+    attributes:
+      label: المتجر اللي تبي ترجّعه
+      description: اسمه (مثل فوح) أو رابطه
+      placeholder: فوح
+    validations:
+      required: true

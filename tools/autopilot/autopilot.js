@@ -306,7 +306,7 @@ async function store() {
     const section = /قهو/.test(f['القسم'] || '') ? 'coffee' : 'perfume';
     const have = findStore(u.origin) || findStore(name);
     if (have) {
-      if (L.off.includes(have[0])) return say(`المتجر «${have[1].name}» موجود بس محذوف. استخدم نموذج «حذف أو إرجاع متجر» واختار «إرجاع».`, true);
+      if (L.off.includes(have[0])) return say(`المتجر «${have[1].name}» موجود بس محذوف. ترجّعه من زر «↩️ رجّع» جنبه في صفحة الأدمن.`, true);
       return say(`المتجر «${have[1].name}» موجود في قارِن من قبل ✅`, true);
     }
     const all = allStores();
@@ -330,12 +330,14 @@ async function store() {
     return true;
   }
   // 🗑️ حذف أو ↩️ إرجاع
-  const hit = findStore(f['المتجر']);
-  if (!hit) return say(`❌ ما لقيت متجر اسمه «${String(f['المتجر'] || '').slice(0, 40)}». اكتب اسمه مثل ما يطلع في قارِن، أو رابط موقعه.`);
+  const restore = f['المتجر اللي تبي ترجّعه'] !== undefined || /رجا|رجع|ارجاع|إرجاع/.test(f['وش تبي'] || '');
+  const asked = f['المتجر اللي تبي ترجّعه'] !== undefined ? f['المتجر اللي تبي ترجّعه'] : f['المتجر'];
+  const hit = findStore(asked);
+  if (!hit) return say(`❌ ما لقيت متجر اسمه «${String(asked || '').slice(0, 40)}». اكتب اسمه مثل ما يطلع في قارِن، أو رابط موقعه.`);
   const [key, v] = hit;
   const { HOME } = require('../partners/build.js');
   if (!HOME[key] && !L.added[key] && !['vperfumes', 'dermazone'].includes(key)) return say(`«${v.name}» مو من متاجر قارِن الشريكة، فما ينشال من هني.`, true);
-  if (/رجا|رجع|ارجاع|إرجاع/.test(f['وش تبي'] || '')) {
+  if (restore) {
     if (!L.off.includes(key)) return say(`«${v.name}» موجود وشغال، ما يحتاج إرجاع ✅`, true);
     L.off = L.off.filter(x => x !== key); writeLocal(L);
     fs.writeFileSync('/tmp/code_msg.txt', `↩️ رجع «${v.name}». بيطلع في قارِن خلال ربع ساعة تقريباً.`);
@@ -344,7 +346,7 @@ async function store() {
   }
   if (L.off.includes(key)) return say(`«${v.name}» محذوف من قبل.`, true);
   L.off.push(key); writeLocal(L);
-  fs.writeFileSync('/tmp/code_msg.txt', `🗑️ انشال «${v.name}» من قارِن. بيختفي خلال 10 دقايق تقريباً.\n\nتقدر ترجّعه أي وقت من نموذج «حذف أو إرجاع متجر».`);
+  fs.writeFileSync('/tmp/code_msg.txt', `🗑️ انشال «${v.name}» من قارِن. بيختفي خلال 10 دقايق تقريباً.\n\nتقدر ترجّعه أي وقت من زر «↩️ رجّع» في صفحة الأدمن.`);
   return true;
 }
 async function codeDone() {

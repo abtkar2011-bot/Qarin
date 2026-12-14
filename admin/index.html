@@ -157,6 +157,7 @@ pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);borde
   // إضافة وحذف المتاجر: نماذج في GitHub (صاحب الحساب بس)، وقارِن ينفّذها بروحه ويرد عليك
   const FORM_ADD = 'https://github.com/abtkar2011-bot/Qarin/issues/new?template=store-add.yml';
   const FORM_RM = 'https://github.com/abtkar2011-bot/Qarin/issues/new?template=store-remove.yml&store=';
+  const FORM_RS = 'https://github.com/abtkar2011-bot/Qarin/issues/new?template=store-restore.yml&store=';
   function show(d) {
     $('built').innerHTML = `آخر تحديث للموقع: ${ago(d.built)}${d.run ? ` · <a href="${esc(d.run)}" target="_blank" rel="noopener">التفاصيل</a>` : ''}`;
     const bad = d.stores.filter(s => s.status !== 'ok' && s.status !== 'removed');
@@ -176,7 +177,7 @@ pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);borde
     $('alerts').innerHTML = al.length ? al.join('') : '<div class="good">✅ كل شي شغال، وما في مشاكل في آخر تحديث.</div>';
     $('storesSum').textContent = `${d.stores.length} متجر`;
     $('stores').innerHTML = d.stores.map(s => `<tr><td><span class="dot ${s.status}"></span><b>${esc(s.name)}</b>${s.msg ? `<div class="msg">${esc(s.msg)}</div>` : ''}</td><td class="m-hide">${esc(s.group)}</td><td>${n(s.n)}</td><td>${ago(s.updated)}</td><td class="m-hide">${s.n ? n(s.prints) : '—'}</td>
-      <td>${s.status === 'ok' ? 'شغال' : s.status === 'warn' ? 'متابعة' : s.status === 'removed' ? 'محذوف' : 'طافي'}<a class="act" target="_blank" rel="noopener" href="${esc(FORM_RM + encodeURIComponent(s.name) + (s.status === 'removed' ? '&action=' + encodeURIComponent('إرجاع') : ''))}">${s.status === 'removed' ? '↩️ رجّع' : '🗑️ احذف'}</a></td></tr>`).join('');
+      <td>${s.status === 'ok' ? 'شغال' : s.status === 'warn' ? 'متابعة' : s.status === 'removed' ? 'محذوف' : 'طافي'}<a class="act" target="_blank" rel="noopener" href="${esc((s.status === 'removed' ? FORM_RS : FORM_RM) + encodeURIComponent(s.name))}">${s.status === 'removed' ? '↩️ رجّع' : '🗑️ احذف'}</a></td></tr>`).join('');
     $('addStore').href = FORM_ADD;
     $('links').innerHTML = [
       ['الموقع', '../'], ['عروض اليوم', '../deals.html'], ['مقارنات الأسعار', '../compare/'],
@@ -241,7 +242,7 @@ pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);borde
     if (!a || typeof a !== 'object') return null;
     if (a.type === 'add_store' && okHttps(a.url)) return ['➕ أضف المتجر', FORM_ADD + '&url=' + encodeURIComponent(a.url) + '&name=' + encodeURIComponent(String(a.name || '').slice(0, 40)) + '&section=' + encodeURIComponent(a.section === 'قهوة' ? 'قهوة' : 'عطور')];
     if (a.type === 'remove_store' && a.store) return ['🗑️ احذف المتجر', FORM_RM + encodeURIComponent(String(a.store).slice(0, 60))];
-    if (a.type === 'restore_store' && a.store) return ['↩️ رجّع المتجر', FORM_RM + encodeURIComponent(String(a.store).slice(0, 60)) + '&action=' + encodeURIComponent('إرجاع')];
+    if (a.type === 'restore_store' && a.store) return ['↩️ رجّع المتجر', FORM_RS + encodeURIComponent(String(a.store).slice(0, 60))];
     if (a.type === 'code') return ['🏷️ أضف كود خصم', 'https://github.com/abtkar2011-bot/Qarin/issues/new?template=code.yml'];
     return null;
   }
@@ -266,7 +267,7 @@ pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);borde
       const r = await fetch(AI, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: aiKey, ctx: aiCtx(), messages: AIM.slice(-10) }) });
       const j = await r.json().catch(() => ({}));
       if (r.ok && j.reply) { AIM.push({ role: 'assistant', content: j.reply }); aiShow('a', j.reply); }
-      else { AIM.pop(); aiShow('e', j.reply || (r.status === 401 ? 'المساعد لسه ما ارتبط بكلمة السر الجديدة. يرتبط بروحه خلال دقايق من تغييرها.' : 'المساعد ما رد. جرّب بعد شوي.')); }
+      else { AIM.pop(); aiShow('e', j.reply || (r.status === 401 ? 'المساعد لسه ما ارتبط بكلمة السر الجديدة. يرتبط بروحه خلال يوم من تغييرها.' : 'المساعد ما رد. جرّب بعد شوي.')); }
     } catch (e) { AIM.pop(); aiShow('e', 'المساعد مو جاهز للحين (يشتغل بعد ما ينضاف مفتاح Cloudflare).'); }
     finally { $('aiGo').disabled = false; $('aiGo').textContent = 'إرسال'; }
   }

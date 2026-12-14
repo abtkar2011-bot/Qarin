@@ -1,6 +1,6 @@
-name: حذف أو إرجاع متجر
-description: شيل متجر من قارِن، أو رجّع متجر شلته من قبل
-title: "متجر: حذف أو إرجاع"
+name: حذف متجر
+description: شيل متجر من قارِن (تقدر ترجّعه بعدين)
+title: "متجر: حذف"
 labels: ["متجر"]
 body:
   - type: input
@@ -9,15 +9,5 @@ body:
       label: المتجر
       description: اسمه (مثل فوح) أو رابطه
       placeholder: فوح
-    validations:
-      required: true
-  - type: dropdown
-    id: action
-    attributes:
-      label: وش تبي
-      options:
-        - "حذف"
-        - "إرجاع"
-      default: 0
     validations:
       required: true

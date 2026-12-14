@@ -130,7 +130,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          for wf in feed.yml story.yml autopilot.yml; do
+          for wf in feed.yml story.yml autopilot.yml ai.yml; do
             gh workflow enable "$wf" && echo "enabled $wf"
           done
           gh api "repos/$GH_REPO/actions/workflows" --jq '.workflows[] | "\(.path) \(.state)"'

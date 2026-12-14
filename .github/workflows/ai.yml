@@ -1,13 +1,13 @@
 name: Qarin AI
 
 # ينشر «مساعد قارِن» على Cloudflare (مجاني) ويربطه بكلمة سر الأدمن.
-# ما يسوي شي لين يكون السر CLOUDFLARE_API_TOKEN موجود. وكل أسبوع يعيد الربط (لو تغيّرت كلمة سر الأدمن).
+# ما يسوي شي لين يكون السر CLOUDFLARE_API_TOKEN موجود. وكل يوم يعيد الربط (لو تغيّرت كلمة سر الأدمن).
 on:
   push:
     branches: [main]
     paths: ["tools/ai/**", ".github/workflows/ai.yml"]
   schedule:
-    - cron: "29 3 * * 1"
+    - cron: "29 3 * * *"
   workflow_dispatch:
 
 permissions:
