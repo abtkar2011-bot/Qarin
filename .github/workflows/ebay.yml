@@ -70,7 +70,8 @@ jobs:
         if: steps.prep.outputs.go == 'yes' && github.event_name != 'schedule'
         run: |
           set -euo pipefail
-          norm() { tr -d '\r' | sed 's/[[:space:]]*$//' | sha256sum | cut -c1-16; }
+          # نقارن بدون المسافات والأسطر الفاضية (الغلاف حق Cloudflare يزيد سطر فاضي)
+          norm() { tr -d '\r' | sed 's/[[:space:]]*$//' | grep -v '^$' | sha256sum | cut -c1-16; }
           curl -fsS -D /tmp/h.txt -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/qarin-ebay/content/v2" -o /tmp/live.js
           # لو رجع multipart (ملف داخل غلاف) ناخذ الكود من داخله
           if head -c 2 /tmp/live.js | grep -q -- '--'; then
