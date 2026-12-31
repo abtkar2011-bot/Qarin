@@ -104,8 +104,9 @@ async function build() {
   const tBad = k => `🔧 متجر ${name(k)} ما يتحدث`;
   const tHeal = k => `🩹 متجر ${name(k)} غيّر موقعه وقارِن صلّحه بنفسه`;
   open = await openBotIssues();
+  // تنبيه بس لو المتجر خرب في تحديثين ورا بعض (بعض المتاجر تتأخر يوم وترجع بروحها، فما نزعجك)
   for (const k of bad) {
-    if (wasBad.has(k)) continue;
+    if (!wasBad.has(k)) continue;
     const s = byK[k] || {};
     const off = (h.off || []).includes(k);
     await issue(tBad(k), [

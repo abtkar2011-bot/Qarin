@@ -1,6 +1,6 @@
 // قارِن — بيانات صفحة الأدمن (مشفّرة بكلمة السر ADMIN_PASS من أسرار GitHub).
 //   node tools/admin/build.js <partners> <out-dir>
-// تشفير: PBKDF2-SHA256 (310 ألف دورة) ← مفتاح AES-256-GCM. بدون كلمة السر الملف ما ينقرأ.
+// تشفير: PBKDF2-SHA256 (600 ألف دورة) ← مفتاح AES-256-GCM. بدون كلمة السر الملف ما ينقرأ.
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -113,7 +113,7 @@ if (!pass) {
   fs.writeFileSync(path.join(OUT, 'data.json'), JSON.stringify({ v: 1, missing: true }));
   console.log('ADMIN_PASS not set: admin data not published');
 } else {
-  const salt = crypto.randomBytes(16), iv = crypto.randomBytes(12), iter = 310000;
+  const salt = crypto.randomBytes(16), iv = crypto.randomBytes(12), iter = 600000;
   const key = crypto.pbkdf2Sync(pass, salt, iter, 32, 'sha256');
   const ci = crypto.createCipheriv('aes-256-gcm', key, iv);
   const ct = Buffer.concat([ci.update(JSON.stringify(data), 'utf8'), ci.final(), ci.getAuthTag()]);

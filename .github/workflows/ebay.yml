@@ -1,0 +1,108 @@
+name: Qarin eBay worker
+
+# ينشر Worker قارِن (بحث إيباي وإتسي وعلي إكسبرس، الترجمة، البحث بالصورة، الإحصائيات) على Cloudflare.
+# - يحافظ على قاعدة البيانات D1 والأسرار الموجودة (مفاتيح إيباي وغيرها ما تنلمس)
+# - ما ينشر لو الكود المنشور تغيّر من برا GitHub (عشان ما نمسح تعديل أحد)
+# - بعد النشر يجرّب: البحث يشتغل، والإحصائيات مقفلة بدون مفتاح الأدمن. لو شي خرب يرجّع النسخة القديمة بروحه
+# - كل يوم يعيد ربط مفتاح الأدمن (لو تغيّرت كلمة السر)
+on:
+  push:
+    branches: [main]
+    paths: ["tools/ebay/**", ".github/workflows/ebay.yml"]
+  schedule:
+    - cron: "41 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qarin-ebay
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      ADMIN_PASS: ${{ secrets.ADMIN_PASS }}
+      W: https://qarin-ebay.abtkar2011.workers.dev
+    defaults:
+      run:
+        working-directory: tools/ebay
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Prepare
+        id: prep
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${ADMIN_PASS:-}" ]; then echo "::notice::secrets missing: nothing to do"; echo "go=no" >> "$GITHUB_OUTPUT"; exit 0; fi
+          api() { curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4$1"; }
+          acc=$(api "/accounts?per_page=5" | jq -r '.result[0].id // empty')
+          [ -n "$acc" ] || { echo "::error::token can't see the account"; exit 1; }
+          echo "CLOUDFLARE_ACCOUNT_ID=$acc" >> "$GITHUB_ENV"
+          # مفتاح الأدمن = SHA-256 لـ «qarin-ai:» + كلمة السر (نفس مساعد قارِن، وصفحة الأدمن تحسبه بنفسها)
+          key=$(node -e 'process.stdout.write(require("crypto").createHash("sha256").update("qarin-ai:" + process.env.ADMIN_PASS).digest("hex"))')
+          echo "::add-mask::$key"; echo "QKEY=$key" >> "$GITHUB_ENV"
+          # الإعدادات الحالية: قاعدة البيانات والذكاء الاصطناعي
+          api "/accounts/$acc/workers/scripts/qarin-ebay/settings" > /tmp/settings.json
+          db=$(jq -r '[.result.bindings[]? | select(.type=="d1" and .name=="DB") | (.id // .database_id)][0] // empty' /tmp/settings.json)
+          ai=$(jq -r '[.result.bindings[]? | select(.type=="ai")][0].name // empty' /tmp/settings.json)
+          compat=$(jq -r '.result.compatibility_date // "2024-09-23"' /tmp/settings.json)
+          [ -n "$db" ] || { echo "::error::D1 binding DB not found on qarin-ebay: not deploying"; exit 1; }
+          echo "found: DB binding, ai=${ai:-none}, compat=$compat"
+          cp wrangler.base.toml wrangler.toml
+          [ "$ai" = "AI" ] || sed -i '/^\[ai\]/,/^binding = "AI"/d' wrangler.toml
+          printf '\ncompatibility_date = "%s"\n' "$compat" | cat - wrangler.toml > /tmp/w.toml && mv /tmp/w.toml wrangler.toml
+          printf '\n[[d1_databases]]\nbinding = "DB"\ndatabase_name = "qarin"\ndatabase_id = "%s"\n' "$db" >> wrangler.toml
+          # نسخة الرجوع (الكود القديم بنفس قاعدة البيانات، بدون حد الطلبات)
+          sed -e 's/^main = "worker.js"/main = "base.js"/' wrangler.toml | awk '/^\[\[ratelimits\]\]/{skip=1} /^\[\[d1_databases\]\]/{skip=0} !skip' > wrangler.rollback.toml
+          echo "go=yes" >> "$GITHUB_OUTPUT"
+
+      - name: Check nobody changed the live code outside GitHub
+        if: steps.prep.outputs.go == 'yes' && github.event_name != 'schedule'
+        run: |
+          set -euo pipefail
+          norm() { tr -d '\r' | sed 's/[[:space:]]*$//' | sha256sum | cut -c1-16; }
+          live=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/qarin-ebay/content/v2" | norm)
+          base=$(norm < base.js); cur=$(norm < worker.js)
+          echo "live=$live base=$base new=$cur"
+          if [ "$live" != "$base" ] && [ "$live" != "$cur" ]; then
+            echo "::error::The live qarin-ebay code is different from the copy in GitHub. Not deploying, so nothing gets lost."
+            exit 1
+          fi
+
+      - name: Deploy
+        if: steps.prep.outputs.go == 'yes' && github.event_name != 'schedule'
+        run: npx -y wrangler@4 deploy
+
+      - name: Link the admin key
+        if: steps.prep.outputs.go == 'yes'
+        run: printf '%s' "$QKEY" | npx -y wrangler@4 secret put ADMIN_KEY
+
+      - name: Test (and roll back if broken)
+        if: steps.prep.outputs.go == 'yes'
+        run: |
+          set -uo pipefail
+          sleep 15
+          ok=1
+          code() { curl -s -o /tmp/r.json -w '%{http_code}' "$@"; }
+          s=$(code "$W/?q=headphones&limit=2");                  echo "search: $s $(head -c 120 /tmp/r.json)"; [ "$s" = 200 ] && grep -q '"items"' /tmp/r.json || ok=0
+          s=$(code "$W/stats");                                   echo "stats without key: $s"; [ "$s" = 401 ] || ok=0
+          s=$(code -H "X-Qarin-Key: $QKEY" "$W/stats");          echo "stats with key: $s"; [ "$s" = 200 ] && grep -q '"visitors"' /tmp/r.json || ok=0
+          s=$(code -H "Origin: https://evil.example" "$W/?q=x");  echo "other site: $s"; [ "$s" = 403 ] || ok=0
+          s=$(code "$W/meta?url=http%3A%2F%2F127.0.0.1%2F");      echo "meta internal: $s $(head -c 60 /tmp/r.json)"; [ "$s" = 400 ] || ok=0
+          s=$(code "$W/tr?q=%D9%85%D8%B3%D8%A7%D8%AD%D8%A7%D8%AA%20%D8%B3%D9%8A%D8%A7%D8%B1%D8%A9"); echo "translate: $s $(head -c 80 /tmp/r.json)"
+          if [ "$ok" = 1 ]; then echo "✅ all good"; exit 0; fi
+          if [ "${{ github.event_name }}" != "schedule" ]; then
+            echo "::error::Something broke after deploy: rolling back to the previous code"
+            npx -y wrangler@4 deploy -c wrangler.rollback.toml
+          fi
+          exit 1

@@ -35,6 +35,8 @@ function allowed(ip) {
   if (HITS.size > 5000) HITS.clear();
   return h.n <= 6 && h.dn <= 40;
 }
+// حد Cloudflare لكل IP (يشتغل على كل السيرفرات)، ولو مو موجود نكتفي بالحد اللي فوق
+async function allowedRL(rl, key) { try { return rl && typeof rl.limit === 'function' ? (await rl.limit({ key })).success : true; } catch (e) { return true; } }
 const json = (o, status = 200, h = {}) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...h } });
 function same(a, b) { // مقارنة ثابتة الوقت
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
@@ -67,7 +69,7 @@ async function run(env, messages, maxTokens) {
 async function ask(req, env, cors) {
   if (req.headers.get('origin') !== ORIGIN) return json({ error: 'origin' }, 403, cors);
   const ip = req.headers.get('cf-connecting-ip') || 'x';
-  if (!allowed(ip)) return json({ error: 'slow', reply: 'لحظة 🙏 سألت كثير ورا بعض. جرّب بعد دقيقة.' }, 429, cors);
+  if (!(await allowedRL(env.RL_ASK, ip)) || !allowed(ip)) return json({ error: 'slow', reply: 'لحظة 🙏 سألت كثير ورا بعض. جرّب بعد دقيقة.' }, 429, cors);
   let body; try { body = await req.json(); } catch (e) { return json({ error: 'bad json' }, 400, cors); }
   const msgs = (Array.isArray(body.messages) ? body.messages : []).slice(-6)
     .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
@@ -88,6 +90,7 @@ export default {
     if (req.method === 'POST' && url.pathname === '/ask') return ask(req, env, cors);
     if (req.method !== 'POST' || url.pathname !== '/chat') return json({ error: 'not found' }, 404, cors);
     if (req.headers.get('origin') !== ORIGIN && req.headers.get('x-qarin-test') !== '1') return json({ error: 'origin' }, 403, cors);
+    if (!(await allowedRL(env.RL_CHAT, req.headers.get('cf-connecting-ip') || 'x'))) return json({ error: 'slow' }, 429, cors);
     let body; try { body = await req.json(); } catch (e) { return json({ error: 'bad json' }, 400, cors); }
     if (!env.ADMIN_KEY || !same(String(body.key || ''), env.ADMIN_KEY)) return json({ error: 'auth' }, 401, cors);
     const msgs = (Array.isArray(body.messages) ? body.messages : []).slice(-12)

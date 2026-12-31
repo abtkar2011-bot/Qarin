@@ -1,2 +1,5 @@
 tools/embed/node_modules/
 tools/embed/.models/
+.env
+.env.*
+*.pem

@@ -1,0 +1,23 @@
+# يكمّله ebay.yml وقت النشر (يحط رقم قاعدة البيانات D1 الموجودة من Cloudflare)
+name = "qarin-ebay"
+main = "worker.js"
+workers_dev = true
+keep_vars = true
+
+[ai]
+binding = "AI"
+
+# حد الطلبات لكل IP (لكل مركز Cloudflare): 120 بالدقيقة للبحث، و10 بالدقيقة للتقييم والصور والروابط
+[[ratelimits]]
+name = "RL"
+namespace_id = "7101"
+  [ratelimits.simple]
+  limit = 120
+  period = 60
+
+[[ratelimits]]
+name = "RL_STRICT"
+namespace_id = "7102"
+  [ratelimits.simple]
+  limit = 10
+  period = 60

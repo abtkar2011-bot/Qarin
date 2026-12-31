@@ -188,7 +188,8 @@ pre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);borde
 
   async function live() {
     try {
-      const s = await (await fetch(API + 'stats', { cache: 'no-store' })).json();
+      const s = await (await fetch(API + 'stats', { cache: 'no-store', headers: { 'X-Qarin-Key': aiKey } })).json();
+      if (s.error) throw new Error(s.error);
       STATS = s; if (document.querySelector('[data-rt="day"].on')) reports('day');
       $('kV').innerHTML = `<span>زوار اليوم</span><b>${n(s.visitorsToday)}</b><small>الكل: ${n(s.visitors)} زائر</small>`;
       $('kS').innerHTML = `<span>عمليات البحث</span><b>${n(s.searches)}</b><small>من البداية</small>`;

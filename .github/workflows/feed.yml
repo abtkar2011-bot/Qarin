@@ -46,12 +46,14 @@ jobs:
 
       - name: Decide
         id: need
+        env:
+          QUICK_IN: ${{ github.event.inputs.quick }}
         run: |
           # نعيد التحميل كل يوم، أو لو تغيّر build_feed.py. غير كذا نستخدم المنتجات المحفوظة (نشر سريع)
           want=$(sha256sum build_feed.py | cut -c1-16)
           have=$(cat products/.builder 2>/dev/null || true)
           echo "builder: want=$want have=$have"
-          if { [ "${{ github.event_name }}" = "push" ] || [ "${{ github.event.inputs.quick }}" = "yes" ]; } && [ -n "${{ steps.saved.outputs.cache-matched-key }}" ] && [ "$want" = "$have" ]; then
+          if { [ "${{ github.event_name }}" = "push" ] || [ "$QUICK_IN" = "yes" ]; } && [ -n "${{ steps.saved.outputs.cache-matched-key }}" ] && [ "$want" = "$have" ]; then
             echo "build=no" >> "$GITHUB_OUTPUT"; echo "Using saved products"
           else
             echo "build=yes" >> "$GITHUB_OUTPUT"; echo "Downloading all products"
@@ -115,6 +117,7 @@ jobs:
         timeout-minutes: 90
         env:
           ONLY_IN: ${{ github.event.inputs.only }}
+          QUICK_IN: ${{ github.event.inputs.quick }}
         run: |
           want=$(sha256sum tools/partners/build.js | cut -c1-16)
           have=$(cat partners/.builder 2>/dev/null || true)
@@ -122,7 +125,7 @@ jobs:
             # متجر جديد أو راجع من الأدمن: نقراه هو بس، والباقي من القوائم المحفوظة
             ONLY="$ONLY_IN" node tools/partners/build.js partners
             echo "built=yes" >> "$GITHUB_OUTPUT"
-          elif { [ "${{ github.event_name }}" = "push" ] || [ "${{ github.event.inputs.quick }}" = "yes" ]; } && [ -f partners/index.json ] && [ "$want" = "$have" ]; then
+          elif { [ "${{ github.event_name }}" = "push" ] || [ "$QUICK_IN" = "yes" ]; } && [ -f partners/index.json ] && [ "$want" = "$have" ]; then
             echo "Using saved partner products"; echo "built=no" >> "$GITHUB_OUTPUT"
           else
             node tools/partners/build.js partners && echo "$want" > partners/.builder
@@ -221,7 +224,8 @@ jobs:
           ST_SEO: ${{ steps.seo.outcome }}
         run: |
           git clone -q --depth 1 -b health-out "https://github.com/${{ github.repository }}.git" /tmp/hp 2>/dev/null || mkdir -p /tmp/hp
-          curl -fsS -m 30 https://qarin-ebay.abtkar2011.workers.dev/stats -o /tmp/qstats.json || echo "stats not reachable"
+          QKEY=$(node -e 'process.stdout.write(require("crypto").createHash("sha256").update("qarin-ai:" + (process.env.ADMIN_PASS || "")).digest("hex"))'); echo "::add-mask::$QKEY"
+          curl -fsS -m 30 -H "X-Qarin-Key: $QKEY" https://qarin-ebay.abtkar2011.workers.dev/stats -o /tmp/qstats.json || echo "stats not reachable"
           node tools/admin/build.js partners adminout
 
       - name: Save admin history
