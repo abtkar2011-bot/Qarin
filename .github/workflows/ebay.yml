@@ -71,9 +71,18 @@ jobs:
         run: |
           set -euo pipefail
           norm() { tr -d '\r' | sed 's/[[:space:]]*$//' | sha256sum | cut -c1-16; }
-          live=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/qarin-ebay/content/v2" | norm)
-          base=$(norm < base.js); cur=$(norm < worker.js)
-          echo "live=$live base=$base new=$cur"
+          curl -fsS -D /tmp/h.txt -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/qarin-ebay/content/v2" -o /tmp/live.js
+          # لو رجع multipart (ملف داخل غلاف) ناخذ الكود من داخله
+          if head -c 2 /tmp/live.js | grep -q -- '--'; then
+            awk 'BEGIN{b=0} /^--/{if(b==2)exit; b=1; next} b==1 && /^\r?$/{b=2; next} b==2{print}' /tmp/live.js > /tmp/live2.js && mv /tmp/live2.js /tmp/live.js
+          fi
+          live=$(norm < /tmp/live.js); base=$(norm < base.js); cur=$(norm < worker.js)
+          echo "live=$live base=$base new=$cur ($(grep -i '^content-type' /tmp/h.txt | tr -d '\r'); live $(wc -l < /tmp/live.js) lines, base $(wc -l < base.js) lines)"
+          # ملخص الفرق (أسماء الدوال والمسارات بس، بدون الكود)
+          names() { grep -oE "(async function|function) [A-Za-z0-9_]+|path === '/[a-z]+'" "$1" | sort -u; }
+          echo "only in live: $(comm -23 <(names /tmp/live.js) <(names base.js) | tr '\n' ';')"
+          echo "only in base: $(comm -13 <(names /tmp/live.js) <(names base.js) | tr '\n' ';')"
+          echo "changed lines: $(diff <(tr -d '\r' < /tmp/live.js | sed 's/[[:space:]]*$//') <(sed 's/[[:space:]]*$//' base.js) | grep -c '^[<>]')"
           if [ "$live" != "$base" ] && [ "$live" != "$cur" ]; then
             echo "::error::The live qarin-ebay code is different from the copy in GitHub. Not deploying, so nothing gets lost."
             exit 1
