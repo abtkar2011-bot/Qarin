@@ -1,0 +1,330 @@
+{
+ "at": "2027-01-02T10:28:55.624Z",
+ "event": "schedule",
+ "run": "https://github.com/abtkar2011-bot/Qarin/actions/runs/53276380168",
+ "steps": {
+  "partners": "success",
+  "prints": "success",
+  "seo": "success",
+  "aliexpress": ""
+ },
+ "products": 6495,
+ "storesOn": 27,
+ "prints": 6493,
+ "coupons": 185,
+ "pages": 69,
+ "deals": 30,
+ "warn": [
+  "copper",
+  "rawasi"
+ ],
+ "off": [
+  "epanda",
+  "muthalath",
+  "artal"
+ ],
+ "fresh": true,
+ "healed": [],
+ "stores": [
+  {
+   "k": "epanda",
+   "name": "ePanda",
+   "group": "قهوة",
+   "n": 0,
+   "age": null,
+   "prints": 0,
+   "status": "off",
+   "msg": "too few items: 0"
+  },
+  {
+   "k": "muthalath",
+   "name": "مثلث",
+   "group": "قهوة",
+   "n": 0,
+   "age": null,
+   "prints": 0,
+   "status": "off",
+   "msg": "too few items: 0"
+  },
+  {
+   "k": "artal",
+   "name": "أرتال",
+   "group": "عطور",
+   "n": 0,
+   "age": null,
+   "prints": 0,
+   "status": "off",
+   "msg": "too few items: 0 — الموقع حاجبنا (حماية أو مقفل)"
+  },
+  {
+   "k": "copper",
+   "name": "Copper Roastery",
+   "group": "قهوة",
+   "n": 174,
+   "age": 1.01,
+   "prints": 173,
+   "status": "warn",
+   "msg": "too few items: 0 — الموقع حاجبنا (حماية أو مقفل) — نعرض قائمة عمرها 1 يوم"
+  },
+  {
+   "k": "rawasi",
+   "name": "رواسي",
+   "group": "قهوة",
+   "n": 14,
+   "age": 2.01,
+   "prints": 14,
+   "status": "warn",
+   "msg": "too few items: 0 — نعرض قائمة عمرها 2 يوم"
+  },
+  {
+   "k": "alhajis",
+   "name": "الحاجي",
+   "group": "عطور",
+   "n": 1733,
+   "age": 0.01,
+   "prints": 1733,
+   "status": "ok",
+   "msg": ""
+  },
+  {
+   "k": "vperfumes",
+   "name": "V Perfumes",
+   "group": "عطور",
+   "n": 945,
+   "age": 0.03,
+   "prints": 945,
+   "status": "ok",
+   "msg": ""
+  },
+  {
+   "k": "boulevard",
+   "name": "بوليفارد",
+   "group": "عطور",
+   "n": 755,
+   "age": 0.01,
+   "prints": 755,
+   "status": "ok",
+   "msg": ""
+  },
+  {
+   "k": "mahaseel",
+   "name": "محاصيل البن",
+   "group": "قهوة",
+   "n": 381,
+   "age": 0.02,
+   "prints": 381,
+   "status": "ok",
+   "msg": ""
+  },
+  {
+   "k": "oudworlds",
+   "name": "عالم العود",
+   "group": "عطور",
+   "n": 380,
+   "age": 0.01,
+   "prints": 380,
+   "status": "ok",
+   "msg": ""
+  },
+  {
+   "k": "souqalbon",
+   "name": "سوق البن",
+   "group": "قهوة",
+   "n": 359,
+   "age": 0.03,
+   "prints": 359,
+   "status": "ok",
+   "msg": ""
+  },
+  {
+   "k": "barista",
+   "name": "Barista Oman",
+   "group": "قهوة",
+   "n": 224,
+   "age": 0.01,
+   "prints": 224,
+   "status": "ok",
+   "msg": ""
+  },
+  {
+   "k": "almajed",
+   "name": "الماجد للعود",
+   "group": "عطور",
+   "n": 221,
+   "age": 0,
+   "prints": 221,
+   "status": "ok",
+   "msg": ""
+  },
+  {
+   "k": "swissarabian",
+   "name": "سويس أرابيان",
+   "group": "عطور",
+   "n": 173,
+   "age": 0.01,
+   "prints": 173,
+   "status": "ok",
+   "msg": ""
+  },
+  {
+   "k": "dermazone",
+   "name": "DermaZone",
+   "group": "متاجر",
+   "n": 159,
+   "age": 0.03,
+   "prints": 159,
+   "status": "ok",
+   "msg": ""
+  },
+  {
+   "k": "ibraq",
+   "name": "إبراق",
+   "group": "عطور",
+   "n": 141,
+   "age": 0.01,
+   "prints": 141,
+   "status": "ok",
+   "msg": ""
+  },
+  {
+   "k": "alkhanjar",
+   "name": "الخنجر للعطور",
+   "group": "عطور",
+   "n": 111,
+   "age": 0,
+   "prints": 111,
+   "status": "ok",
+   "msg": ""
+  },
+  {
+   "k": "amouage",
+   "name": "أمواج",
+   "group": "عطور",
+   "n": 101,
+   "age": 0.01,
+   "prints": 101,
+   "status": "ok",
+   "msg": ""
+  },
+  {
+   "k": "raydan",
+   "name": "ريدان",
+   "group": "عطور",
+   "n": 91,
+   "age": 0.01,
+   "prints": 90,
+   "status": "ok",
+   "msg": ""
+  },
+  {
+   "k": "woodestic",
+   "name": "Woodestic",
+   "group": "متاجر",
+   "n": 88,
+   "age": 0,
+   "prints": 88,
+   "status": "ok",
+   "msg": ""
+  },
+  {
+   "k": "oudbank",
+   "name": "بنك العود",
+   "group": "عطور",
+   "n": 79,
+   "age": 0.01,
+   "prints": 79,
+   "status": "ok",
+   "msg": ""
+  },
+  {
+   "k": "nawader",
+   "name": "نوادر العود",
+   "group": "عطور",
+   "n": 73,
+   "age": 0,
+   "prints": 73,
+   "status": "ok",
+   "msg": ""
+  },
+  {
+   "k": "yield",
+   "name": "Yield",
+   "group": "قهوة",
+   "n": 72,
+   "age": 0.02,
+   "prints": 72,
+   "status": "ok",
+   "msg": ""
+  },
+  {
+   "k": "asgharali",
+   "name": "أصغر علي",
+   "group": "عطور",
+   "n": 53,
+   "age": 0.01,
+   "prints": 53,
+   "status": "ok",
+   "msg": ""
+  },
+  {
+   "k": "omanluxury",
+   "name": "عمان لكشري",
+   "group": "عطور",
+   "n": 41,
+   "age": 0.01,
+   "prints": 41,
+   "status": "ok",
+   "msg": ""
+  },
+  {
+   "k": "spirithub",
+   "name": "Spirit Hub",
+   "group": "قهوة",
+   "n": 39,
+   "age": 0.03,
+   "prints": 39,
+   "status": "ok",
+   "msg": ""
+  },
+  {
+   "k": "bunalqassab",
+   "name": "بن القصاب",
+   "group": "قهوة",
+   "n": 28,
+   "age": 0.03,
+   "prints": 28,
+   "status": "ok",
+   "msg": ""
+  },
+  {
+   "k": "fooh",
+   "name": "فوح",
+   "group": "قهوة",
+   "n": 21,
+   "age": 0.02,
+   "prints": 21,
+   "status": "ok",
+   "msg": ""
+  },
+  {
+   "k": "sura",
+   "name": "سورا",
+   "group": "قهوة",
+   "n": 20,
+   "age": 0.02,
+   "prints": 20,
+   "status": "ok",
+   "msg": ""
+  },
+  {
+   "k": "openhagen",
+   "name": "Openhagen",
+   "group": "متاجر",
+   "n": 19,
+   "age": 0,
+   "prints": 19,
+   "status": "ok",
+   "msg": ""
+  }
+ ]
+}
